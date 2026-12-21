@@ -1,0 +1,6 @@
+{
+  "name": "StockLens",
+  "description": "AI-powered Visual Inventory Verification, Intake Triage, and Profit Protection OS for Nigerian retail and wholesale merchants.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

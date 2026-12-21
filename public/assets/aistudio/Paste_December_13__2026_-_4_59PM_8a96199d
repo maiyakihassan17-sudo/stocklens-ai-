@@ -1,0 +1,1423 @@
+<!-- Owner Overview & Daily Shift Summary -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Overview — StockLens</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0071E3',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF4FF',
+        'on-primary-container': '#00458F',
+        'surface': '#F5F5F7',
+        'on-surface': '#1D1D1F',
+        'on-surface-variant': '#6E6E73',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F9FB',
+        'surface-container': '#EFEFF4',
+        'surface-container-high': '#E5E5EA',
+        'outline': '#C7C7CC',
+        'outline-variant': '#E5E5EA',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+      font-variation-settings: 'wght' 300;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-[96px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Frosted Top Header -->
+    <header class="sticky top-0 z-20 bg-surface/85 backdrop-blur-md border-b border-outline-variant px-lg pt-lg pb-md flex flex-col gap-md">
+      <div class="flex items-center justify-between gap-sm">
+        <div class="min-w-0">
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface tracking-tight">Emeka Building Materials</h1>
+        </div>
+        <!-- COMPONENT: badge-success -->
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container shrink-0">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Saved Locally</span>
+        </span>
+      </div>
+
+      <!-- Segmented Role Switcher (Owner PIN-Protected) -->
+      <div class="flex flex-col gap-xs">
+        <div role="tablist" aria-label="Role switcher" class="grid grid-cols-2 p-xs rounded-md bg-surface-container">
+          <button type="button" role="tab" aria-selected="true" class="min-h-[36px] px-md py-xs rounded-sm bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.08)] inline-flex items-center justify-center gap-xs">
+            <span class="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">lock_open</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Owner</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="min-h-[36px] px-md py-xs rounded-sm text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low inline-flex items-center justify-center gap-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Attendant</span>
+          </button>
+        </div>
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant flex items-center gap-xs px-xs">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified_user</span>
+          <span>Owner PIN required to unlock after switching to Attendant</span>
+        </p>
+      </div>
+    </header>
+
+    <main class="flex-1 px-lg pt-lg flex flex-col gap-xl">
+
+      <!-- 3 Calm KPI Cards -->
+      <section aria-label="Daily Shift KPIs" class="grid grid-cols-1 gap-md">
+        <!-- KPI 1: Total Stock Value -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col gap-xs">
+          <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Total Stock Value</p>
+          <p data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface tabular-nums">₦14,850,000</p>
+        </article>
+
+        <!-- KPI 2 & 3 -->
+        <div class="grid grid-cols-2 gap-md items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-xs">
+            <div>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Today&#39;s Sales &amp; Credit</p>
+              <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums mt-xs">₦640,000</p>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">₦490k Cash/Transfer · ₦150k Credit</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-xs">
+            <div>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Stock Variances</p>
+              <p data-design-text-token="headline-md" class="font-headline text-headline-md text-error tabular-nums mt-xs">1 Flagged</p>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-error tabular-nums">-₦43,500 at risk</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Primary Action Card: End-of-Day Shift Handover -->
+      <section aria-label="Shift Handover">
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col gap-md">
+          <header class="flex flex-col gap-xs">
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">End-of-Day Shift Handover</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant text-pretty">
+              Send today&#39;s verified stock counts, cash/transfer totals, and flagged variances directly to WhatsApp.
+            </p>
+          </header>
+          <footer>
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-sm min-h-[48px] px-xl py-md rounded-md bg-primary text-on-primary transition-opacity duration-state-change ease-state-change hover:opacity-90 active:opacity-80">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">share</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Share Summary to WhatsApp</span>
+            </button>
+          </footer>
+        </article>
+      </section>
+
+      <!-- Recent Camera Audits List -->
+      <section aria-label="Recent Camera Audits" class="flex flex-col gap-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Recent Camera Audits</h2>
+          <a href="#" data-design-text-token="label-md" class="font-label text-label-md text-on-primary-container min-h-[48px] inline-flex items-center">See All</a>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] divide-y divide-outline-variant overflow-hidden">
+          <!-- Audit Row 1 -->
+          <article class="p-xl flex items-start gap-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCE4WKeVGLwB6sPujXcoHsgm1t8RLsBF2O74v4fF--BsSWbsIsZZFiUeRmfOziCWxmu2v2Ex_dU0d7Oq_qSNBsMrcguXccQzR3PGkQCszQ4wP30G_oex_v5tMlXOXfKilK_LLCXv8tVps8SbknErJNgYRS8DrJjk_u7zhsAhydlJEaFKJpyz6jYiOLIU2YxZDXhOHqWtVTdzQ1RvIhAILHTBv2hX4S5bXI9nXsFQDnAuV4MSazhB36D66ronw" alt="Dangote 42.5R Cement 50kg stack" class="w-[52px] h-[52px] rounded-md object-cover shrink-0 border border-outline-variant">
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <div class="flex items-start justify-between gap-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Dangote 42.5R Cement 50kg</h3>
+                <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center px-sm py-xs rounded-full bg-error-container text-on-error-container tabular-nums shrink-0">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">-3 Units</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface tabular-nums">Book: 120 · Counted: 117</p>
+              <div class="flex items-center gap-sm text-on-surface-variant">
+                <span class="inline-flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">person</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Chinedu</span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">3:40 PM</span>
+                <span aria-hidden="true">·</span>
+                <span class="inline-flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">location_on</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Bay A</span>
+                </span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Audit Row 2 -->
+          <article class="p-xl flex items-start gap-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA6SMf9surNbub09obL2JoqN4BBqxkhOLLwbB1F827kNckTVnoCVcSJBFbN6U1W_1-TZnFl03dyywcd5BycTPm6xcyvxpejVh-0__wVFtmbqN2x4ebcn0DIq2AVe5g2Gcp2BgFlKnPuDCM5I7TORw-nB7oWvhd2nLUqjcHM7WCQ61T0_JHDt9e44Uob-4n6ehk_DFVogiY3Z69aB7ZlkiEfDpu5y60R6-PHXkmlq_W8QGwY9sqS_2MCd5s" alt="12mm TMT Iron Rods bundle" class="w-[52px] h-[52px] rounded-md object-cover shrink-0 border border-outline-variant">
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <div class="flex items-start justify-between gap-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">12mm TMT Iron Rods</h3>
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center px-sm py-xs rounded-full bg-success-container text-on-success-container shrink-0">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Matched</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface tabular-nums">Book: 85 · Counted: 85</p>
+              <div class="flex items-center gap-sm text-on-surface-variant">
+                <span class="inline-flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">person</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Emeka</span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">1:15 PM</span>
+                <span aria-hidden="true">·</span>
+                <span class="inline-flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">location_on</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Yard 2</span>
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Subtle Roadmap Section -->
+      <section aria-label="Upcoming Features" class="flex flex-col gap-md">
+        <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Upcoming Tools</h2>
+        <div class="grid grid-cols-1 gap-md">
+          <article class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex items-center justify-between gap-md">
+            <div class="flex flex-col gap-xs min-w-0">
+              <div class="flex items-center gap-sm flex-wrap">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">WhatsApp AI Shop Assistant</h3>
+                <span class="inline-flex items-center px-sm py-xs rounded-full bg-surface text-on-surface-variant border border-outline-variant">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Coming Soon</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Auto-reply to contractor price checks.</p>
+            </div>
+            <button type="button" class="min-h-[48px] px-lg rounded-md bg-surface-container-lowest text-primary border border-outline-variant shrink-0 transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+              <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Notify Me</span>
+            </button>
+          </article>
+
+          <article class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex items-center justify-between gap-md">
+            <div class="flex flex-col gap-xs min-w-0">
+              <div class="flex items-center gap-sm flex-wrap">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">NAFDAC/SON Batch Check</h3>
+                <span class="inline-flex items-center px-sm py-xs rounded-full bg-surface text-on-surface-variant border border-outline-variant">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Coming Soon</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Verify supplier batch codes on intake.</p>
+            </div>
+            <button type="button" class="min-h-[48px] px-lg rounded-md bg-surface-container-lowest text-primary border border-outline-variant shrink-0 transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+              <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Notify Me</span>
+            </button>
+          </article>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- iOS Frosted Bottom Tab Bar -->
+    <nav aria-label="Main navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant px-sm py-xs">
+      <div class="grid grid-cols-4">
+        <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-primary">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Overview</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">photo_camera</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Scan</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Ledger</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">workspace_premium</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Plans</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>
+
+<!-- Attendant Simplified Home -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Attendant Home — StockLens</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0071E3',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF4FF',
+        'on-primary-container': '#00458F',
+        'surface': '#F5F5F7',
+        'on-surface': '#1D1D1F',
+        'on-surface-variant': '#6E6E73',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F9FB',
+        'surface-container': '#EFEFF4',
+        'surface-container-high': '#E5E5EA',
+        'outline': '#C7C7CC',
+        'outline-variant': '#E5E5EA',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+      font-variation-settings: 'wght' 300;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-[96px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Frosted Top Header -->
+    <header class="sticky top-0 z-20 bg-surface/85 backdrop-blur-md border-b border-outline-variant px-xl pt-lg pb-md flex flex-col gap-sm">
+      <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Emeka Building Materials</p>
+      <div class="flex items-center justify-between gap-sm">
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container shrink-0">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Afternoon Shift</span>
+        </span>
+        <span class="inline-flex items-center gap-xs text-on-surface-variant">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">lock</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Staff View</span>
+        </span>
+      </div>
+      <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface mt-xs">Good afternoon, Chinedu</h1>
+    </header>
+
+    <main class="flex-1 px-xl pt-lg flex flex-col gap-xl">
+
+      <!-- 3 Large Tactile White Action Tiles -->
+      <section aria-label="Quick Shop-Floor Actions" class="flex flex-col gap-md">
+        <!-- Tile 1: Camera Stock Scan -->
+        <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex items-center gap-lg min-h-[84px] transition-colors duration-state-change ease-state-change hover:bg-surface-container-low cursor-pointer">
+          <div class="w-[52px] h-[52px] rounded-md bg-primary-container text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[26px]" aria-hidden="true">photo_camera</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Camera Stock Scan</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs">Verify shelf or stack count</p>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant text-[22px]" aria-hidden="true">chevron_right</span>
+        </div>
+
+        <!-- Tile 2: Record Sale or Credit -->
+        <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex items-center gap-lg min-h-[84px] transition-colors duration-state-change ease-state-change hover:bg-surface-container-low cursor-pointer">
+          <div class="w-[52px] h-[52px] rounded-md bg-primary-container text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[26px]" aria-hidden="true">point_of_sale</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Record Sale or Credit</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs">10-second counter checkout</p>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant text-[22px]" aria-hidden="true">chevron_right</span>
+        </div>
+
+        <!-- Tile 3: Log Damaged Goods -->
+        <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex items-center gap-lg min-h-[84px] transition-colors duration-state-change ease-state-change hover:bg-surface-container-low cursor-pointer">
+          <div class="w-[52px] h-[52px] rounded-md bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[26px]" aria-hidden="true">report_problem</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Log Damaged Goods</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs">Photo proof required</p>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant text-[22px]" aria-hidden="true">chevron_right</span>
+        </div>
+      </section>
+
+      <!-- Shift Activity List (Quantities Only — No Cost Prices, No Profit Margins, No Delete Buttons) -->
+      <section aria-label="Today&#39;s Shift Activity" class="flex flex-col gap-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Today&#39;s Shift Activity</h2>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">3 Entries</span>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] divide-y divide-outline-variant overflow-hidden">
+          <div class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Dangote 42.5R Cement 50kg</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">Camera Audit · 3:40 PM · Bay A</p>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums shrink-0">117 Bags</span>
+          </div>
+
+          <div class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">12mm TMT Iron Rods</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">Sale Logged · 2:10 PM · Counter</p>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums shrink-0">-15 Lengths</span>
+          </div>
+
+          <div class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Elephant Supaset Cement 50kg</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">Damaged Goods · 12:45 PM · Photo Saved</p>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-warning-container tabular-nums shrink-0">1 Torn Bag</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- iOS Frosted Bottom Tab Bar (Standardized 4-Tab Shell, Owner Billing Gated) -->
+    <nav aria-label="Main navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant px-sm py-xs">
+      <div class="grid grid-cols-4">
+        <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-primary">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Overview</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">photo_camera</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Scan</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Ledger</span>
+        </a>
+        <span aria-disabled="true" title="Owner PIN required" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant opacity-50 cursor-not-allowed">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">lock</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Plans</span>
+        </span>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>
+
+<!-- AI Camera Stock Audit -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Camera Stock Audit — StockLens</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0071E3',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF4FF',
+        'on-primary-container': '#00458F',
+        'surface': '#F5F5F7',
+        'on-surface': '#1D1D1F',
+        'on-surface-variant': '#6E6E73',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F9FB',
+        'surface-container': '#EFEFF4',
+        'surface-container-high': '#E5E5EA',
+        'outline': '#C7C7CC',
+        'outline-variant': '#E5E5EA',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+      font-variation-settings: 'wght' 300;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-on-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto relative overflow-hidden flex flex-col justify-between bg-on-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Full-Bleed Camera Viewfinder -->
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDpK6wINAA1KaWJFJUzuIY3KbBz8lHm2iK3AjVSfPDvvdShj_vteoB2TXq67hhnFQyINKKmGLJU-ib-WEwrjYFVZAf8GsJMUszBXVVHBQ76iiLUXZkIYwDKNA2E0WPgb_TohH8elmRXvZs2GDXc4jmtH4RY8ClWqSSAU9KE8_rRSw-5OwTfh1liXjLUPipggj3yCi7UbMQaELdZOAwZnLvx2dECf7Svdca9FHcaFHRKw1sBDFem-UR92mVLZgM" alt="Camera viewfinder showing stacked 50kg cement bags on a pallet" class="absolute inset-0 w-full h-full object-cover">
+    <!-- Subtle Dark Scrim for Top Controls Legibility -->
+    <div class="absolute inset-0 bg-gradient-to-b from-on-surface/50 via-transparent to-on-surface/40 pointer-events-none"></div>
+
+    <!-- Top Camera Controls -->
+    <header class="relative z-10 px-lg pt-lg flex items-center justify-between">
+      <button type="button" aria-label="Close camera" class="w-[48px] h-[48px] rounded-full bg-on-surface/50 backdrop-blur-md text-on-primary flex items-center justify-center">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+      </button>
+
+      <div class="px-md py-xs rounded-full bg-on-surface/50 backdrop-blur-md text-on-primary">
+        <span data-design-text-token="label-md" class="font-label text-label-md">Bay A · Stack Audit</span>
+      </div>
+
+      <button type="button" aria-label="Toggle flash" class="w-[48px] h-[48px] rounded-full bg-on-surface/50 backdrop-blur-md text-on-primary flex items-center justify-center">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">flash_off</span>
+      </button>
+    </header>
+
+    <!-- Subtle White Corner Framing Guide & Shutter Button -->
+    <div class="relative z-10 flex-1 flex flex-col items-center justify-between px-2xl py-xl">
+      <!-- Corner Framing Guide -->
+      <div class="w-full max-w-[270px] h-[190px] relative my-auto pointer-events-none">
+        <span class="absolute top-0 left-0 w-lg h-lg border-t-2 border-l-2 border-on-primary rounded-tl-sm"></span>
+        <span class="absolute top-0 right-0 w-lg h-lg border-t-2 border-r-2 border-on-primary rounded-tr-sm"></span>
+        <span class="absolute bottom-0 left-0 w-lg h-lg border-b-2 border-l-2 border-on-primary rounded-bl-sm"></span>
+        <span class="absolute bottom-0 right-0 w-lg h-lg border-b-2 border-r-2 border-on-primary rounded-br-sm"></span>
+      </div>
+
+      <!-- Single Circular Shutter Button -->
+      <div class="mb-md">
+        <button type="button" aria-label="Capture stock photo" class="w-[68px] h-[68px] rounded-full bg-on-primary/30 p-xs border-2 border-on-primary flex items-center justify-center">
+          <span class="w-full h-full rounded-full bg-on-primary block"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- iOS Bottom Confirmation Sheet Overlay -->
+    <section aria-label="Stock Audit Confirmation" class="relative z-20 bg-surface-container-lowest rounded-t-2xl px-xl pt-md pb-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.18)] flex flex-col gap-lg">
+      <!-- Drag Handle -->
+      <div class="w-[36px] h-[4px] rounded-full bg-outline mx-auto"></div>
+
+      <!-- Detected Item & AI Suggestion -->
+      <div class="flex items-start justify-between gap-md">
+        <div>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Dangote 42.5R Cement 50kg</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">AI Count: 117 Bags · 96% Confidence</p>
+        </div>
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container shrink-0">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">96% Match</span>
+        </span>
+      </div>
+
+      <!-- Tactile Stepper Around Bold Editable Count -->
+      <div class="bg-surface-container-low rounded-lg p-lg border border-outline-variant flex items-center justify-between gap-md">
+        <button type="button" id="btn-decrement" aria-label="Decrease bag count" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="w-[48px] h-[48px] rounded-full bg-surface-container-lowest text-on-surface border border-outline-variant shadow-[0_1px_2px_rgba(0,0,0,0.05)] flex items-center justify-center transition-colors duration-state-change ease-state-change hover:bg-surface-container active:opacity-80">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">remove</span>
+        </button>
+
+        <div class="flex flex-col items-center">
+          <span id="audit-count" data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface tabular-nums">117</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Bags Counted</span>
+        </div>
+
+        <button type="button" id="btn-increment" aria-label="Increase bag count" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="w-[48px] h-[48px] rounded-full bg-surface-container-lowest text-on-surface border border-outline-variant shadow-[0_1px_2px_rgba(0,0,0,0.05)] flex items-center justify-center transition-colors duration-state-change ease-state-change hover:bg-surface-container active:opacity-80">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">add</span>
+        </button>
+      </div>
+
+      <!-- Live Comparison Row -->
+      <div class="rounded-md bg-surface-container-low px-lg py-md border border-outline-variant flex items-center justify-between gap-sm">
+        <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant tabular-nums">Expected Book Stock: 120 Bags</span>
+        <span id="variance-pill" role="status" class="inline-flex items-center px-sm py-xs rounded-full bg-error-container text-on-error-container tabular-nums shrink-0">
+          <span id="variance-text" data-design-text-token="label-sm" class="font-label text-label-sm">Variance: -3 Bags</span>
+        </span>
+      </div>
+
+      <!-- Immutable Audit Stamp Caption -->
+      <div class="flex items-center justify-center gap-xs text-on-surface-variant">
+        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">verified_user</span>
+        <p data-design-text-token="label-md" class="font-label text-label-md tabular-nums">GPS Verified · Today, 3:40 PM · Chinedu</p>
+      </div>
+
+      <!-- Primary Confirm Button -->
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center min-h-[48px] px-xl py-md rounded-md bg-primary text-on-primary transition-opacity duration-state-change ease-state-change hover:opacity-90 active:opacity-80">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Confirm &amp; Lock Audit</span>
+      </button>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      var bookStock = 120;
+      var count = 117;
+      var countEl = document.getElementById('audit-count');
+      var variancePill = document.getElementById('variance-pill');
+      var varianceText = document.getElementById('variance-text');
+
+      function updateUI() {
+        countEl.textContent = String(count);
+        var diff = count - bookStock;
+        if (diff === 0) {
+          variancePill.className = 'inline-flex items-center px-sm py-xs rounded-full bg-success-container text-on-success-container tabular-nums shrink-0';
+          varianceText.textContent = 'Variance: 0 Bags';
+        } else if (diff < 0) {
+          variancePill.className = 'inline-flex items-center px-sm py-xs rounded-full bg-error-container text-on-error-container tabular-nums shrink-0';
+          varianceText.textContent = 'Variance: ' + diff + ' Bags';
+        } else {
+          variancePill.className = 'inline-flex items-center px-sm py-xs rounded-full bg-warning-container text-on-warning-container tabular-nums shrink-0';
+          varianceText.textContent = 'Variance: +' + diff + ' Bags';
+        }
+      }
+
+      document.getElementById('btn-decrement').addEventListener('click', function () {
+        if (count > 0) { count -= 1; updateUI(); }
+      });
+      document.getElementById('btn-increment').addEventListener('click', function () {
+        count += 1; updateUI();
+      });
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Stock, Sales & Credit Ledger -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock, Sales &amp; Credit Ledger — StockLens</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0071E3',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF4FF',
+        'on-primary-container': '#00458F',
+        'surface': '#F5F5F7',
+        'on-surface': '#1D1D1F',
+        'on-surface-variant': '#6E6E73',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F9FB',
+        'surface-container': '#EFEFF4',
+        'surface-container-high': '#E5E5EA',
+        'outline': '#C7C7CC',
+        'outline-variant': '#E5E5EA',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+      font-variation-settings: 'wght' 300;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-[96px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Frosted Top Header -->
+    <header class="sticky top-0 z-20 bg-surface/85 backdrop-blur-md border-b border-outline-variant px-lg pt-lg pb-md flex flex-col gap-md">
+      <div class="flex items-center justify-between gap-sm">
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface">Ledger</h1>
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container shrink-0">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Saved Locally</span>
+        </span>
+      </div>
+
+      <!-- Top Segmented Control -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+        <div role="tablist" aria-label="Ledger views" class="grid grid-cols-3 p-xs rounded-md bg-surface-container">
+          <button type="button" role="tab" id="tab-inventory" aria-selected="true" aria-controls="panel-inventory" tabindex="0" class="min-h-[36px] px-xs py-xs rounded-sm bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.08)]">
+            <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Inventory</span>
+          </button>
+          <button type="button" role="tab" id="tab-sales" aria-selected="false" aria-controls="panel-sales" tabindex="-1" class="min-h-[36px] px-xs py-xs rounded-sm text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Sales &amp; Intake</span>
+          </button>
+          <button type="button" role="tab" id="tab-credit" aria-selected="false" aria-controls="panel-credit" tabindex="-1" class="min-h-[36px] px-xs py-xs rounded-sm text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Credit Book</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 px-lg pt-lg flex flex-col gap-lg">
+
+      <!-- Quick Action Pills -->
+      <section aria-label="Quick Actions" class="flex flex-wrap items-center gap-sm">
+        <button type="button" class="min-h-[48px] px-md py-sm rounded-full bg-primary text-on-primary inline-flex items-center gap-xs transition-opacity duration-state-change ease-state-change hover:opacity-90">
+          <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">+ Record Sale</span>
+        </button>
+        <button type="button" class="min-h-[48px] px-md py-sm rounded-full bg-surface-container-lowest text-on-surface border border-outline-variant inline-flex items-center gap-xs transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+          <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">+ Receive Stock</span>
+        </button>
+        <button type="button" class="min-h-[48px] px-md py-sm rounded-full bg-surface-container-lowest text-on-surface border border-outline-variant inline-flex items-center gap-xs transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+          <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">+ Log Damage</span>
+        </button>
+      </section>
+
+      <!-- Panel 1: Inventory View -->
+      <section role="tabpanel" id="panel-inventory" aria-labelledby="tab-inventory" tabindex="0" class="flex flex-col gap-md">
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] divide-y divide-outline-variant overflow-hidden">
+          <article class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Dangote 42.5R Cement 50kg</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">1 Ton = 20 Bags</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums">117 Bags</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">₦14,500</p>
+            </div>
+          </article>
+
+          <article class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">12mm TMT Iron Rods</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">1 Bundle = 10 Lengths</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums">85 Lengths</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">₦13,800</p>
+            </div>
+          </article>
+
+          <article class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Elephant Supaset Cement 50kg</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">1 Ton = 20 Bags</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-on-warning-container tabular-nums">18 Bags</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">₦14,200</p>
+            </div>
+          </article>
+
+          <article class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">3-Inch Wire Nails (25kg)</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">1 Bag = 25 Kilograms</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums">42 Bags</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">₦32,000</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Panel 2: Sales & Intake View -->
+      <section role="tabpanel" id="panel-sales" aria-labelledby="tab-sales" tabindex="0" hidden class="flex flex-col gap-md">
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] divide-y divide-outline-variant overflow-hidden">
+          <article class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Sale · 20 Bags Dangote Cement</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">Transfer · 2:45 PM · Chinedu</p>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums shrink-0">+₦290,000</span>
+          </article>
+
+          <article class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Credit · 15 Lengths 12mm Rods</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">Engr. Musa · 1:20 PM</p>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-warning-container tabular-nums shrink-0">₦207,000</span>
+          </article>
+
+          <article class="p-xl flex items-center justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Intake · 200 Bags Dangote 42.5R</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">Trailer Delivery · 9:10 AM · Bay A</p>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-success-container tabular-nums shrink-0">+200 Bags</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- Panel 3: Credit Book View -->
+      <section role="tabpanel" id="panel-credit" aria-labelledby="tab-credit" tabindex="0" hidden class="flex flex-col gap-md">
+        <!-- Credit Row 1 -->
+        <article class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col gap-md">
+          <div class="flex items-start justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Engr. Musa — Site B</h2>
+              <span class="inline-flex items-center px-sm py-xs rounded-full bg-warning-container text-on-warning-container mt-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">6 days overdue</span>
+              </span>
+            </div>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums shrink-0">₦185,000</p>
+          </div>
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" class="min-h-[48px] px-md rounded-md bg-surface-container-lowest text-on-surface border border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+              <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Part-Pay</span>
+            </button>
+            <button type="button" class="min-h-[48px] px-md rounded-md bg-primary-container text-on-primary-container transition-opacity duration-state-change ease-state-change hover:opacity-90">
+              <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">WhatsApp Reminder</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Credit Row 2 -->
+        <article class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col gap-md">
+          <div class="flex items-start justify-between gap-md">
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Alhaji Garba Construction</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs tabular-nums">Due in 4 days</p>
+            </div>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums shrink-0">₦420,000</p>
+          </div>
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" class="min-h-[48px] px-md rounded-md bg-surface-container-lowest text-on-surface border border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+              <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Part-Pay</span>
+            </button>
+            <button type="button" class="min-h-[48px] px-md rounded-md bg-primary-container text-on-primary-container transition-opacity duration-state-change ease-state-change hover:opacity-90">
+              <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">WhatsApp Reminder</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- iOS Frosted Bottom Tab Bar -->
+    <nav aria-label="Main navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant px-sm py-xs">
+      <div class="grid grid-cols-4">
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Overview</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">photo_camera</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Scan</span>
+        </a>
+        <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-primary">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;" aria-hidden="true">receipt_long</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Ledger</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">workspace_premium</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Plans</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var tabs = [
+        { btn: document.getElementById('tab-inventory'), panel: document.getElementById('panel-inventory') },
+        { btn: document.getElementById('tab-sales'), panel: document.getElementById('panel-sales') },
+        { btn: document.getElementById('tab-credit'), panel: document.getElementById('panel-credit') }
+      ];
+      tabs.forEach(function (item) {
+        item.btn.addEventListener('click', function () {
+          tabs.forEach(function (other) {
+            var active = other === item;
+            other.btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            other.btn.setAttribute('tabindex', active ? '0' : '-1');
+            other.btn.className = active
+              ? 'min-h-[36px] px-xs py-xs rounded-sm bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+              : 'min-h-[36px] px-xs py-xs rounded-sm text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low';
+            other.btn.querySelector('span').className = active ? 'font-label text-label-md font-semibold' : 'font-label text-label-md';
+            if (active) { other.panel.removeAttribute('hidden'); } else { other.panel.setAttribute('hidden', ''); }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Plans & Upcoming Features -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plans &amp; Upcoming Features — StockLens</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0071E3',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF4FF',
+        'on-primary-container': '#00458F',
+        'surface': '#F5F5F7',
+        'on-surface': '#1D1D1F',
+        'on-surface-variant': '#6E6E73',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F9FB',
+        'surface-container': '#EFEFF4',
+        'surface-container-high': '#E5E5EA',
+        'outline': '#C7C7CC',
+        'outline-variant': '#E5E5EA',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+      font-variation-settings: 'wght' 300;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-[96px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Frosted Top Header -->
+    <header class="sticky top-0 z-20 bg-surface/85 backdrop-blur-md border-b border-outline-variant px-lg pt-lg pb-md flex items-center justify-between gap-sm">
+      <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface">Plans</h1>
+      <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Owner View</span>
+    </header>
+
+    <main class="flex-1 px-lg pt-lg flex flex-col gap-xl">
+
+      <!-- Active Trial Banner -->
+      <article class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex items-center gap-md">
+        <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+        <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums">14-Day Free Trial Active — 11 days remaining</p>
+      </article>
+
+      <!-- Billing Toggle -->
+      <div role="tablist" aria-label="Billing interval" class="grid grid-cols-2 p-xs rounded-md bg-surface-container">
+        <button type="button" role="tab" id="bill-monthly" aria-selected="true" class="min-h-[36px] px-sm py-xs rounded-sm bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.08)]">
+          <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Monthly</span>
+        </button>
+        <button type="button" role="tab" id="bill-quarterly" aria-selected="false" class="min-h-[36px] px-sm py-xs rounded-sm text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Quarterly · Save 15%</span>
+        </button>
+      </div>
+
+      <!-- 3 Minimal Pricing Cards -->
+      <section aria-label="Subscription Plans" class="flex flex-col gap-md">
+
+        <!-- Starter Plan -->
+        <article class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col gap-md">
+          <div class="flex items-baseline justify-between gap-sm">
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Starter</h2>
+            <p id="price-starter" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">₦8,500/mo</p>
+          </div>
+          <ul class="flex flex-col gap-sm text-body-md text-on-surface-variant">
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Camera Stock Audits</span>
+            </li>
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Sales &amp; Credit Ledger</span>
+            </li>
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Offline Sync</span>
+            </li>
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">WhatsApp Daily Summary</span>
+            </li>
+          </ul>
+          <button type="button" class="w-full min-h-[48px] px-xl rounded-md bg-surface-container-lowest text-primary border border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Choose Starter</span>
+          </button>
+        </article>
+
+        <!-- Growth Plan (Highlighted with subtle #0071E3 border) -->
+        <article class="bg-surface-container-lowest rounded-lg p-xl border-2 border-primary shadow-[0_4px_14px_rgba(0,113,227,0.08)] flex flex-col gap-md">
+          <div class="flex items-baseline justify-between gap-sm">
+            <div class="flex items-center gap-sm flex-wrap min-w-0">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Growth</h2>
+              <span class="inline-flex items-center px-sm py-xs rounded-full bg-primary-container text-on-primary-container shrink-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Recommended</span>
+              </span>
+            </div>
+            <p id="price-growth" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums shrink-0">₦22,000/mo</p>
+          </div>
+          <ul class="flex flex-col gap-sm text-body-md text-on-surface-variant">
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Everything in Starter</span>
+            </li>
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Owner &amp; Staff Roles</span>
+            </li>
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Replacement-Cost Margin Alerts</span>
+            </li>
+            <li class="flex items-center justify-between gap-sm">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">schedule</span>
+                <span data-design-text-token="body-md">AI Buyer Shop Agent</span>
+              </span>
+              <span class="inline-flex items-center px-sm py-xs rounded-full bg-surface text-on-surface-variant border border-outline-variant shrink-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Coming Soon</span>
+              </span>
+            </li>
+            <li class="flex items-center justify-between gap-sm">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">schedule</span>
+                <span data-design-text-token="body-md">NAFDAC/SON Intake Check</span>
+              </span>
+              <span class="inline-flex items-center px-sm py-xs rounded-full bg-surface text-on-surface-variant border border-outline-variant shrink-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Coming Soon</span>
+              </span>
+            </li>
+          </ul>
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full min-h-[48px] px-xl rounded-md bg-primary text-on-primary transition-opacity duration-state-change ease-state-change hover:opacity-90 active:opacity-80">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Start Growth Plan</span>
+          </button>
+        </article>
+
+        <!-- Multi-Branch Plan -->
+        <article class="bg-surface-container-lowest rounded-lg p-xl border border-outline-variant shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col gap-md">
+          <div class="flex items-baseline justify-between gap-sm">
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Multi-Branch</h2>
+            <p id="price-branch" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">₦50,000/mo</p>
+          </div>
+          <ul class="flex flex-col gap-sm text-body-md text-on-surface-variant">
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Multi-warehouse control</span>
+            </li>
+            <li class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md">Dedicated depot onboarding</span>
+            </li>
+          </ul>
+          <button type="button" class="w-full min-h-[48px] px-xl rounded-md bg-surface-container-lowest text-primary border border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Contact Sales</span>
+          </button>
+        </article>
+
+      </section>
+
+    </main>
+
+    <!-- iOS Frosted Bottom Tab Bar -->
+    <nav aria-label="Main navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant px-sm py-xs">
+      <div class="grid grid-cols-4">
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Overview</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">photo_camera</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Scan</span>
+        </a>
+        <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Ledger</span>
+        </a>
+        <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-primary">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;" aria-hidden="true">workspace_premium</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Plans</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var monthly = document.getElementById('bill-monthly');
+      var quarterly = document.getElementById('bill-quarterly');
+      var pStarter = document.getElementById('price-starter');
+      var pGrowth = document.getElementById('price-growth');
+      var pBranch = document.getElementById('price-branch');
+
+      function setBilling(isQuarterly) {
+        monthly.setAttribute('aria-selected', isQuarterly ? 'false' : 'true');
+        quarterly.setAttribute('aria-selected', isQuarterly ? 'true' : 'false');
+        monthly.className = isQuarterly
+          ? 'min-h-[36px] px-sm py-xs rounded-sm text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low'
+          : 'min-h-[36px] px-sm py-xs rounded-sm bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.08)]';
+        quarterly.className = isQuarterly
+          ? 'min-h-[36px] px-sm py-xs rounded-sm bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+          : 'min-h-[36px] px-sm py-xs rounded-sm text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low';
+        pStarter.textContent = isQuarterly ? '₦7,225/mo' : '₦8,500/mo';
+        pGrowth.textContent = isQuarterly ? '₦18,700/mo' : '₦22,000/mo';
+        pBranch.textContent = isQuarterly ? '₦42,500/mo' : '₦50,000/mo';
+      }
+
+      monthly.addEventListener('click', function () { setBilling(false); });
+      quarterly.addEventListener('click', function () { setBilling(true); });
+    })();
+  </script>
+
+
+</body></html>

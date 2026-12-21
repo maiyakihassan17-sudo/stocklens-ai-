@@ -1,0 +1,394 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.matches('^[a-zA-Z0-9_-]{1,128}$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function nonEmptyStr(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function boundedStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'activeTemplateId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'activeTemplateId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid == userId &&
+      boundedStr(data.displayName, 120) &&
+      boundedStr(data.email, 200) &&
+      data.activeTemplateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidManagerPermissions(data) {
+      return data.keys().hasAll([
+        'viewDashboard', 'viewFinancialValues', 'viewAuditHistory',
+        'allowCameraAudit', 'allowIntakeOcr', 'allowPriceUpdates',
+        'allowCounterSales', 'viewCreditLedger', 'allowWhatsappShare',
+        'allowVoiceAssistant', 'allowQuarantineOverride',
+        'updatedByName', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'viewDashboard', 'viewFinancialValues', 'viewAuditHistory',
+        'allowCameraAudit', 'allowIntakeOcr', 'allowPriceUpdates',
+        'allowCounterSales', 'viewCreditLedger', 'allowWhatsappShare',
+        'allowVoiceAssistant', 'allowQuarantineOverride',
+        'updatedByName', 'createdAt', 'updatedAt'
+      ]) &&
+      data.viewDashboard is bool &&
+      data.viewFinancialValues is bool &&
+      data.viewAuditHistory is bool &&
+      data.allowCameraAudit is bool &&
+      data.allowIntakeOcr is bool &&
+      data.allowPriceUpdates is bool &&
+      data.allowCounterSales is bool &&
+      data.viewCreditLedger is bool &&
+      data.allowWhatsappShare is bool &&
+      data.allowVoiceAssistant is bool &&
+      data.allowQuarantineOverride is bool &&
+      nonEmptyStr(data.updatedByName, 120) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSku(data) {
+      return data.keys().hasAll([
+        'templateId', 'name', 'skuCode', 'category',
+        'bulkUnitName', 'retailUnitName', 'unitsPerBulk',
+        'openingStock', 'currentBookStock', 'lastVerifiedCount', 'reorderPoint',
+        'costPriceNaira', 'previousCostPriceNaira', 'sellingPriceNaira',
+        'marginPercentFloor', 'regulatoryCode', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'templateId', 'name', 'skuCode', 'category',
+        'bulkUnitName', 'retailUnitName', 'unitsPerBulk',
+        'openingStock', 'currentBookStock', 'lastVerifiedCount', 'reorderPoint',
+        'costPriceNaira', 'previousCostPriceNaira', 'sellingPriceNaira',
+        'marginPercentFloor', 'regulatoryCode', 'expiryDateIso', 'sampleDrawableKey',
+        'countingMode', 'createdAt', 'updatedAt'
+      ]) &&
+      data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      nonEmptyStr(data.name, 160) &&
+      nonEmptyStr(data.skuCode, 60) &&
+      nonEmptyStr(data.category, 80) &&
+      nonEmptyStr(data.bulkUnitName, 40) &&
+      nonEmptyStr(data.retailUnitName, 40) &&
+      data.unitsPerBulk is int && data.unitsPerBulk >= 1 &&
+      data.openingStock is int && data.openingStock >= 0 &&
+      data.currentBookStock is int && data.currentBookStock >= 0 &&
+      data.lastVerifiedCount is int && data.lastVerifiedCount >= 0 &&
+      data.reorderPoint is int && data.reorderPoint >= 0 &&
+      data.costPriceNaira is number && data.costPriceNaira >= 0 &&
+      data.previousCostPriceNaira is number && data.previousCostPriceNaira >= 0 &&
+      data.sellingPriceNaira is number && data.sellingPriceNaira >= 0 &&
+      data.marginPercentFloor is number && data.marginPercentFloor >= 0 && data.marginPercentFloor < 100 &&
+      boundedStr(data.regulatoryCode, 100) &&
+      (!data.keys().hasAny(['expiryDateIso']) || boundedStr(data.expiryDateIso, 30)) &&
+      (!data.keys().hasAny(['sampleDrawableKey']) || boundedStr(data.sampleDrawableKey, 300)) &&
+      (!data.keys().hasAny(['countingMode']) || boundedStr(data.countingMode, 60)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+        'templateId', 'skuId', 'skuName', 'bookStockAtAudit',
+        'aiDetectedCount', 'confirmedPhysicalCount', 'varianceUnits',
+        'varianceValueNaira', 'aiExplanation', 'confidenceScore',
+        'lightingFlag', 'imageUriOrDrawable', 'staffName', 'staffRole',
+        'gpsCoordinates', 'deviceId', 'timestampMs', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'templateId', 'skuId', 'skuName', 'bookStockAtAudit',
+        'aiDetectedCount', 'confirmedPhysicalCount', 'varianceUnits',
+        'varianceValueNaira', 'aiExplanation', 'confidenceScore',
+        'lightingFlag', 'imageUriOrDrawable', 'staffName', 'staffRole',
+        'gpsCoordinates', 'deviceId', 'timestampMs', 'createdAt'
+      ]) &&
+      data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      nonEmptyStr(data.skuId, 80) &&
+      nonEmptyStr(data.skuName, 160) &&
+      data.bookStockAtAudit is int && data.bookStockAtAudit >= 0 &&
+      data.aiDetectedCount is int && data.aiDetectedCount >= 0 &&
+      data.confirmedPhysicalCount is int && data.confirmedPhysicalCount >= 0 &&
+      data.varianceUnits is int &&
+      data.varianceValueNaira is number &&
+      boundedStr(data.aiExplanation, 500) &&
+      data.confidenceScore is int && data.confidenceScore >= 0 && data.confidenceScore <= 100 &&
+      data.lightingFlag is bool &&
+      boundedStr(data.imageUriOrDrawable, 300) &&
+      nonEmptyStr(data.staffName, 120) &&
+      nonEmptyStr(data.staffRole, 60) &&
+      boundedStr(data.gpsCoordinates, 80) &&
+      boundedStr(data.deviceId, 80) &&
+      data.timestampMs is int && data.timestampMs > 0 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidIntakeRecord(data) {
+      return data.keys().hasAll([
+        'templateId', 'supplierName', 'waybillNumber', 'itemDescription',
+        'quantityAdded', 'unitCostNaira', 'previousCostNaira',
+        'recommendedMinSellPriceNaira', 'priceJumpPercent', 'batchNumber',
+        'expiryDateIso', 'nafdacNumber', 'sonStandard', 'complianceStatus',
+        'complianceNotes', 'nearExpiryFlag', 'staffName', 'timestampMs',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'templateId', 'supplierName', 'waybillNumber', 'skuId', 'itemDescription',
+        'quantityAdded', 'orderedQuantity', 'deliveredOnTime', 'deliveryHours', 'invoiceMatched',
+        'unitCostNaira', 'previousCostNaira',
+        'recommendedMinSellPriceNaira', 'priceJumpPercent', 'batchNumber',
+        'expiryDateIso', 'nafdacNumber', 'sonStandard', 'complianceStatus',
+        'complianceNotes', 'nearExpiryFlag', 'staffName', 'timestampMs',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      nonEmptyStr(data.supplierName, 160) &&
+      nonEmptyStr(data.waybillNumber, 80) &&
+      (!data.keys().hasAny(['skuId']) || boundedStr(data.skuId, 80)) &&
+      nonEmptyStr(data.itemDescription, 200) &&
+      data.quantityAdded is int && data.quantityAdded >= 1 &&
+      (!data.keys().hasAny(['orderedQuantity']) || (data.orderedQuantity is int && data.orderedQuantity >= 1)) &&
+      (!data.keys().hasAny(['deliveredOnTime']) || data.deliveredOnTime is bool) &&
+      (!data.keys().hasAny(['deliveryHours']) || (data.deliveryHours is int && data.deliveryHours >= 0 && data.deliveryHours <= 720)) &&
+      (!data.keys().hasAny(['invoiceMatched']) || data.invoiceMatched is bool) &&
+      data.unitCostNaira is number && data.unitCostNaira >= 0 &&
+      data.previousCostNaira is number && data.previousCostNaira >= 0 &&
+      data.recommendedMinSellPriceNaira is number && data.recommendedMinSellPriceNaira >= 0 &&
+      data.priceJumpPercent is number &&
+      boundedStr(data.batchNumber, 80) &&
+      boundedStr(data.expiryDateIso, 30) &&
+      boundedStr(data.nafdacNumber, 60) &&
+      boundedStr(data.sonStandard, 80) &&
+      data.complianceStatus in ['CLEARED', 'QUARANTINED'] &&
+      boundedStr(data.complianceNotes, 500) &&
+      data.nearExpiryFlag is bool &&
+      nonEmptyStr(data.staffName, 120) &&
+      data.timestampMs is int && data.timestampMs > 0 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll([
+        'templateId', 'skuId', 'skuName', 'eventType',
+        'deltaUnits', 'balanceAfter', 'unitValueNaira', 'note',
+        'staffName', 'staffRole', 'timestampMs', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'templateId', 'skuId', 'skuName', 'eventType',
+        'deltaUnits', 'balanceAfter', 'unitValueNaira', 'note',
+        'staffName', 'staffRole', 'timestampMs', 'createdAt'
+      ]) &&
+      data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      nonEmptyStr(data.skuId, 80) &&
+      nonEmptyStr(data.skuName, 160) &&
+      data.eventType in ['OPENING', 'AUDIT', 'INTAKE', 'SALE', 'DAMAGE_WRITEOFF'] &&
+      data.deltaUnits is int &&
+      data.balanceAfter is int && data.balanceAfter >= 0 &&
+      data.unitValueNaira is number && data.unitValueNaira >= 0 &&
+      boundedStr(data.note, 400) &&
+      nonEmptyStr(data.staffName, 120) &&
+      nonEmptyStr(data.staffRole, 60) &&
+      data.timestampMs is int && data.timestampMs > 0 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidCreditCustomer(data) {
+      return data.keys().hasAll([
+        'templateId', 'customerName', 'phoneNumber', 'businessOrSiteName',
+        'creditLimitNaira', 'outstandingBalanceNaira', 'lastPurchaseSummary',
+        'oldestInvoiceTimestampMs', 'lastPaymentTimestampMs', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'templateId', 'customerName', 'phoneNumber', 'businessOrSiteName',
+        'creditLimitNaira', 'outstandingBalanceNaira', 'lastPurchaseSummary',
+        'oldestInvoiceTimestampMs', 'lastPaymentTimestampMs', 'createdAt', 'updatedAt'
+      ]) &&
+      data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      nonEmptyStr(data.customerName, 140) &&
+      nonEmptyStr(data.phoneNumber, 40) &&
+      nonEmptyStr(data.businessOrSiteName, 160) &&
+      data.creditLimitNaira is number && data.creditLimitNaira >= 0 &&
+      data.outstandingBalanceNaira is number && data.outstandingBalanceNaira >= 0 &&
+      boundedStr(data.lastPurchaseSummary, 250) &&
+      data.oldestInvoiceTimestampMs is int && data.oldestInvoiceTimestampMs >= 0 &&
+      data.lastPaymentTimestampMs is int && data.lastPaymentTimestampMs >= 0 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCreditTransaction(data) {
+      return data.keys().hasAll([
+        'templateId', 'customerId', 'customerName', 'type',
+        'amountNaira', 'note', 'staffName', 'timestampMs', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'templateId', 'customerId', 'customerName', 'type',
+        'amountNaira', 'note', 'staffName', 'timestampMs', 'createdAt'
+      ]) &&
+      data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      nonEmptyStr(data.customerId, 80) &&
+      nonEmptyStr(data.customerName, 140) &&
+      data.type in ['CHARGE', 'REPAYMENT'] &&
+      data.amountNaira is number && data.amountNaira > 0 &&
+      boundedStr(data.note, 300) &&
+      nonEmptyStr(data.staffName, 120) &&
+      data.timestampMs is int && data.timestampMs > 0 &&
+      data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt <= request.time;
+      allow update: if isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeTemplateId', 'updatedAt']) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt <= request.time;
+      allow delete: if false;
+
+      match /managerPermissions/{permId} {
+        allow get: if isOwner(userId) && isValidId(permId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(permId) &&
+          isValidManagerPermissions(incoming()) &&
+          incoming().createdAt <= request.time &&
+          incoming().updatedAt <= request.time;
+        allow update: if isOwner(userId) && isValidId(permId) &&
+          isValidManagerPermissions(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'viewDashboard', 'viewFinancialValues', 'viewAuditHistory',
+            'allowCameraAudit', 'allowIntakeOcr', 'allowPriceUpdates',
+            'allowCounterSales', 'viewCreditLedger', 'allowWhatsappShare',
+            'allowVoiceAssistant', 'allowQuarantineOverride',
+            'updatedByName', 'updatedAt'
+          ]) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt <= request.time;
+        allow delete: if false;
+      }
+
+      match /skus/{skuId} {
+        allow get: if isOwner(userId) && isValidId(skuId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(skuId) &&
+          isValidSku(incoming()) &&
+          incoming().createdAt <= request.time &&
+          incoming().updatedAt <= request.time;
+        allow update: if isOwner(userId) && isValidId(skuId) &&
+          isValidSku(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'bulkUnitName', 'retailUnitName', 'unitsPerBulk',
+            'currentBookStock', 'lastVerifiedCount', 'reorderPoint',
+            'costPriceNaira', 'previousCostPriceNaira', 'sellingPriceNaira',
+            'marginPercentFloor', 'regulatoryCode', 'expiryDateIso',
+            'sampleDrawableKey', 'countingMode', 'updatedAt'
+          ]) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt <= request.time;
+        allow delete: if isOwner(userId) && isValidId(skuId);
+      }
+
+      // Immutable append-only audit logs
+      match /audits/{auditId} {
+        allow get: if isOwner(userId) && isValidId(auditId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(auditId) &&
+          isValidAuditLog(incoming()) &&
+          incoming().createdAt <= request.time;
+        allow update, delete: if false;
+      }
+
+      match /intakes/{intakeId} {
+        allow get: if isOwner(userId) && isValidId(intakeId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(intakeId) &&
+          isValidIntakeRecord(incoming()) &&
+          incoming().createdAt <= request.time &&
+          incoming().updatedAt <= request.time;
+        allow update: if isOwner(userId) && isValidId(intakeId) &&
+          isValidIntakeRecord(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'complianceStatus', 'complianceNotes', 'updatedAt'
+          ]) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt <= request.time;
+        allow delete: if isOwner(userId) && isValidId(intakeId);
+      }
+
+      // Immutable append-only stock movement ledger
+      match /ledger/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+          isValidLedgerEntry(incoming()) &&
+          incoming().createdAt <= request.time;
+        allow update, delete: if false;
+      }
+
+      match /creditCustomers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(customerId) &&
+          isValidCreditCustomer(incoming()) &&
+          incoming().createdAt <= request.time &&
+          incoming().updatedAt <= request.time;
+        allow update: if isOwner(userId) && isValidId(customerId) &&
+          isValidCreditCustomer(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'outstandingBalanceNaira', 'lastPurchaseSummary',
+            'lastPaymentTimestampMs', 'updatedAt'
+          ]) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt <= request.time;
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      // Immutable append-only credit transactions
+      match /creditTxs/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(txId) &&
+          isValidCreditTransaction(incoming()) &&
+          incoming().createdAt <= request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

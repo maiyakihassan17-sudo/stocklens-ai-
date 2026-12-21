@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">StockLens</string>
+    <string name="auth_title">StockLens</string>
+    <string name="auth_subtitle">Inventory verification, waybill intake, and profit protection for retail and wholesale stores.</string>
+    <string name="auth_sign_in_google">Continue with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="voice_assistant_title">Talk to StockLens</string>
+    <string name="manager_access_title">Manager Access Controls</string>
+</resources>

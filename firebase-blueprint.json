@@ -1,0 +1,322 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated merchant owner workspace profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Owner display name" },
+        "email": { "type": "string", "description": "Owner Google email" },
+        "activeTemplateId": { "type": "string", "description": "Selected industry template ID" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "activeTemplateId", "createdAt", "updatedAt"]
+    },
+    "ManagerPermissions": {
+      "title": "ManagerPermissions",
+      "description": "Owner-configured access permissions determining what the Store Manager/Attendant can view and execute.",
+      "type": "object",
+      "properties": {
+        "viewDashboard": { "type": "boolean" },
+        "viewFinancialValues": { "type": "boolean" },
+        "viewAuditHistory": { "type": "boolean" },
+        "allowCameraAudit": { "type": "boolean" },
+        "allowIntakeOcr": { "type": "boolean" },
+        "allowPriceUpdates": { "type": "boolean" },
+        "allowCounterSales": { "type": "boolean" },
+        "viewCreditLedger": { "type": "boolean" },
+        "allowWhatsappShare": { "type": "boolean" },
+        "allowVoiceAssistant": { "type": "boolean" },
+        "allowQuarantineOverride": { "type": "boolean" },
+        "updatedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "viewDashboard",
+        "viewFinancialValues",
+        "viewAuditHistory",
+        "allowCameraAudit",
+        "allowIntakeOcr",
+        "allowPriceUpdates",
+        "allowCounterSales",
+        "viewCreditLedger",
+        "allowWhatsappShare",
+        "allowVoiceAssistant",
+        "allowQuarantineOverride",
+        "updatedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Sku": {
+      "title": "Sku",
+      "description": "Merchant inventory item within an industry template.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string" },
+        "name": { "type": "string" },
+        "skuCode": { "type": "string" },
+        "category": { "type": "string" },
+        "bulkUnitName": { "type": "string" },
+        "retailUnitName": { "type": "string" },
+        "unitsPerBulk": { "type": "integer" },
+        "openingStock": { "type": "integer" },
+        "currentBookStock": { "type": "integer" },
+        "lastVerifiedCount": { "type": "integer" },
+        "reorderPoint": { "type": "integer" },
+        "costPriceNaira": { "type": "number" },
+        "previousCostPriceNaira": { "type": "number" },
+        "sellingPriceNaira": { "type": "number" },
+        "marginPercentFloor": { "type": "number" },
+        "regulatoryCode": { "type": "string" },
+        "expiryDateIso": { "type": "string" },
+        "sampleDrawableKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "templateId",
+        "name",
+        "skuCode",
+        "category",
+        "bulkUnitName",
+        "retailUnitName",
+        "unitsPerBulk",
+        "openingStock",
+        "currentBookStock",
+        "lastVerifiedCount",
+        "reorderPoint",
+        "costPriceNaira",
+        "previousCostPriceNaira",
+        "sellingPriceNaira",
+        "marginPercentFloor",
+        "regulatoryCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable camera stock verification audit record with GPS and role stamp.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string" },
+        "skuId": { "type": "string" },
+        "skuName": { "type": "string" },
+        "bookStockAtAudit": { "type": "integer" },
+        "aiDetectedCount": { "type": "integer" },
+        "confirmedPhysicalCount": { "type": "integer" },
+        "varianceUnits": { "type": "integer" },
+        "varianceValueNaira": { "type": "number" },
+        "aiExplanation": { "type": "string" },
+        "confidenceScore": { "type": "integer" },
+        "lightingFlag": { "type": "boolean" },
+        "imageUriOrDrawable": { "type": "string" },
+        "staffName": { "type": "string" },
+        "staffRole": { "type": "string" },
+        "gpsCoordinates": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "timestampMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "templateId",
+        "skuId",
+        "skuName",
+        "bookStockAtAudit",
+        "aiDetectedCount",
+        "confirmedPhysicalCount",
+        "varianceUnits",
+        "varianceValueNaira",
+        "aiExplanation",
+        "confidenceScore",
+        "lightingFlag",
+        "imageUriOrDrawable",
+        "staffName",
+        "staffRole",
+        "gpsCoordinates",
+        "deviceId",
+        "timestampMs",
+        "createdAt"
+      ]
+    },
+    "IntakeRecord": {
+      "title": "IntakeRecord",
+      "description": "Supplier waybill intake record with margin protection and NAFDAC/SON triage.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "waybillNumber": { "type": "string" },
+        "skuId": { "type": "string" },
+        "itemDescription": { "type": "string" },
+        "quantityAdded": { "type": "integer" },
+        "unitCostNaira": { "type": "number" },
+        "previousCostNaira": { "type": "number" },
+        "recommendedMinSellPriceNaira": { "type": "number" },
+        "priceJumpPercent": { "type": "number" },
+        "batchNumber": { "type": "string" },
+        "expiryDateIso": { "type": "string" },
+        "nafdacNumber": { "type": "string" },
+        "sonStandard": { "type": "string" },
+        "complianceStatus": { "type": "string" },
+        "complianceNotes": { "type": "string" },
+        "nearExpiryFlag": { "type": "boolean" },
+        "staffName": { "type": "string" },
+        "timestampMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "templateId",
+        "supplierName",
+        "waybillNumber",
+        "itemDescription",
+        "quantityAdded",
+        "unitCostNaira",
+        "previousCostNaira",
+        "recommendedMinSellPriceNaira",
+        "priceJumpPercent",
+        "batchNumber",
+        "expiryDateIso",
+        "nafdacNumber",
+        "sonStandard",
+        "complianceStatus",
+        "complianceNotes",
+        "nearExpiryFlag",
+        "staffName",
+        "timestampMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockLedgerEntry": {
+      "title": "StockLedgerEntry",
+      "description": "Immutable append-only stock movement ledger entry.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string" },
+        "skuId": { "type": "string" },
+        "skuName": { "type": "string" },
+        "eventType": { "type": "string" },
+        "deltaUnits": { "type": "integer" },
+        "balanceAfter": { "type": "integer" },
+        "unitValueNaira": { "type": "number" },
+        "note": { "type": "string" },
+        "staffName": { "type": "string" },
+        "staffRole": { "type": "string" },
+        "timestampMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "templateId",
+        "skuId",
+        "skuName",
+        "eventType",
+        "deltaUnits",
+        "balanceAfter",
+        "unitValueNaira",
+        "note",
+        "staffName",
+        "staffRole",
+        "timestampMs",
+        "createdAt"
+      ]
+    },
+    "CreditCustomer": {
+      "title": "CreditCustomer",
+      "description": "Trade or contractor account eligible for on-credit purchases and repayment tracking.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "businessOrSiteName": { "type": "string" },
+        "creditLimitNaira": { "type": "number" },
+        "outstandingBalanceNaira": { "type": "number" },
+        "lastPurchaseSummary": { "type": "string" },
+        "oldestInvoiceTimestampMs": { "type": "integer" },
+        "lastPaymentTimestampMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "templateId",
+        "customerName",
+        "phoneNumber",
+        "businessOrSiteName",
+        "creditLimitNaira",
+        "outstandingBalanceNaira",
+        "lastPurchaseSummary",
+        "oldestInvoiceTimestampMs",
+        "lastPaymentTimestampMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreditTransaction": {
+      "title": "CreditTransaction",
+      "description": "Immutable trade credit charge or repayment record.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "type": { "type": "string" },
+        "amountNaira": { "type": "number" },
+        "note": { "type": "string" },
+        "staffName": { "type": "string" },
+        "timestampMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "templateId",
+        "customerId",
+        "customerName",
+        "type",
+        "amountNaira",
+        "note",
+        "staffName",
+        "timestampMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated merchant workspace profile."
+    },
+    "/users/{userId}/managerPermissions/{permId}": {
+      "schema": { "$ref": "#/entities/ManagerPermissions" },
+      "description": "Owner-configured Manager access controls."
+    },
+    "/users/{userId}/skus/{skuId}": {
+      "schema": { "$ref": "#/entities/Sku" },
+      "description": "Catalog SKUs and current stock balances."
+    },
+    "/users/{userId}/audits/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable visual stock audit records."
+    },
+    "/users/{userId}/intakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/IntakeRecord" },
+      "description": "Supplier waybill intake & compliance records."
+    },
+    "/users/{userId}/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/StockLedgerEntry" },
+      "description": "Immutable append-only stock movement ledger."
+    },
+    "/users/{userId}/creditCustomers/{customerId}": {
+      "schema": { "$ref": "#/entities/CreditCustomer" },
+      "description": "Trade & contractor credit accounts."
+    },
+    "/users/{userId}/creditTxs/{txId}": {
+      "schema": { "$ref": "#/entities/CreditTransaction" },
+      "description": "Immutable trade credit charges and repayments."
+    }
+  }
+}
