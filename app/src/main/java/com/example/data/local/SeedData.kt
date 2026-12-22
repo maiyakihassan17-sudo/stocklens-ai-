@@ -8,7 +8,27 @@ object SeedData {
     private const val HOUR_MS = 3_600_000L
     private const val DAY_MS = 86_400_000L
 
+    const val BIZ_BUILDING = "biz_building"
+    const val BIZ_PHARMACY = "biz_pharmacy"
+    const val BIZ_BEVERAGE = "biz_beverage"
+    const val BIZ_FMCG = "biz_fmcg"
+
+    const val BR_ORILE = "br_orile"
+    const val BR_LEKKI = "br_lekki"
+    const val BR_WUSE = "br_wuse"
+    const val BR_ONITSHA = "br_onitsha"
+    const val BR_IKEJA = "br_ikeja"
+
+    private fun workspaceForTemplate(templateId: String): Pair<String, String> = when (templateId) {
+        IndustryTemplate.PHARMACY.id -> BIZ_PHARMACY to BR_WUSE
+        IndustryTemplate.BEVERAGE.id -> BIZ_BEVERAGE to BR_ONITSHA
+        IndustryTemplate.FMCG.id -> BIZ_FMCG to BR_IKEJA
+        else -> BIZ_BUILDING to BR_ORILE
+    }
+
     data class Bundle(
+        val businesses: List<BusinessEntity>,
+        val branches: List<BranchEntity>,
         val skus: List<SkuEntity>,
         val ledger: List<StockLedgerEntity>,
         val audits: List<AuditLogEntity>,
@@ -1248,13 +1268,250 @@ object SeedData {
             )
         )
 
+        val businesses = listOf(
+            BusinessEntity(
+                id = BIZ_BUILDING,
+                name = "Orile Building Depot",
+                verticalPackId = com.example.data.model.VerticalPack.CEMENT_BUILDING.id,
+                templateId = bm,
+                defaultBulkUnit = "Ton",
+                defaultRetailUnit = "Bag",
+                defaultUnitsPerBulk = 20,
+                currencySymbol = "₦",
+                createdAtMs = now - 30 * DAY_MS
+            ),
+            BusinessEntity(
+                id = BIZ_PHARMACY,
+                name = "Wuse II MedStore",
+                verticalPackId = com.example.data.model.VerticalPack.PHARMACY_CHEMIST.id,
+                templateId = ph,
+                defaultBulkUnit = "Carton",
+                defaultRetailUnit = "Pack",
+                defaultUnitsPerBulk = 24,
+                currencySymbol = "₦",
+                createdAtMs = now - 25 * DAY_MS
+            ),
+            BusinessEntity(
+                id = BIZ_BEVERAGE,
+                name = "Onitsha Drinks Hub",
+                verticalPackId = com.example.data.model.VerticalPack.CRATES_BEVERAGES.id,
+                templateId = bv,
+                defaultBulkUnit = "Crate",
+                defaultRetailUnit = "Bottle",
+                defaultUnitsPerBulk = 24,
+                currencySymbol = "₦",
+                createdAtMs = now - 20 * DAY_MS
+            ),
+            BusinessEntity(
+                id = BIZ_FMCG,
+                name = "Ikeja Wholesale Mart",
+                verticalPackId = com.example.data.model.VerticalPack.GENERAL_TRADE_FMCG.id,
+                templateId = fm,
+                defaultBulkUnit = "Carton",
+                defaultRetailUnit = "Pack",
+                defaultUnitsPerBulk = 40,
+                currencySymbol = "₦",
+                createdAtMs = now - 15 * DAY_MS
+            )
+        )
+
+        val branches = listOf(
+            BranchEntity(
+                id = BR_ORILE,
+                businessId = BIZ_BUILDING,
+                name = "Orile-Iganmu Yard",
+                cityOrArea = "Lagos Mainland",
+                gpsCoordinates = IndustryTemplate.BUILDING_MATERIALS.defaultGps,
+                isPrimary = true,
+                createdAtMs = now - 30 * DAY_MS
+            ),
+            BranchEntity(
+                id = BR_LEKKI,
+                businessId = BIZ_BUILDING,
+                name = "Lekki Annex Yard",
+                cityOrArea = "Lekki Phase 1",
+                gpsCoordinates = "6.4478° N, 3.4723° E",
+                isPrimary = false,
+                createdAtMs = now - 10 * DAY_MS
+            ),
+            BranchEntity(
+                id = BR_WUSE,
+                businessId = BIZ_PHARMACY,
+                name = "Wuse II Main Branch",
+                cityOrArea = "Abuja",
+                gpsCoordinates = IndustryTemplate.PHARMACY.defaultGps,
+                isPrimary = true,
+                createdAtMs = now - 25 * DAY_MS
+            ),
+            BranchEntity(
+                id = BR_ONITSHA,
+                businessId = BIZ_BEVERAGE,
+                name = "Onitsha Main Depot",
+                cityOrArea = "Anambra",
+                gpsCoordinates = IndustryTemplate.BEVERAGE.defaultGps,
+                isPrimary = true,
+                createdAtMs = now - 20 * DAY_MS
+            ),
+            BranchEntity(
+                id = BR_IKEJA,
+                businessId = BIZ_FMCG,
+                name = "Ikeja Central Mart",
+                cityOrArea = "Lagos",
+                gpsCoordinates = IndustryTemplate.FMCG.defaultGps,
+                isPrimary = true,
+                createdAtMs = now - 15 * DAY_MS
+            )
+        )
+
+        // Additional isolated branch SKUs for Building Materials (Lekki Annex)
+        val lekkiSkus = listOf(
+            SkuEntity(
+                id = "bm_lekki_bua",
+                templateId = bm,
+                name = "BUA Cement 50kg (Lekki)",
+                skuCode = "BUA-LEK-50",
+                category = "Cement & Aggregates",
+                bulkUnitName = "Pallet",
+                retailUnitName = "Bag",
+                unitsPerBulk = 40,
+                openingStock = 80,
+                currentBookStock = 68,
+                lastVerifiedCount = 68,
+                reorderPoint = 30,
+                costPriceNaira = 8050.0,
+                previousCostPriceNaira = 7900.0,
+                sellingPriceNaira = 8950.0,
+                marginPercentFloor = 10.0,
+                regulatoryCode = "SON NIS 444-1:2018",
+                expiryDateIso = null,
+                sampleDrawableKey = "drawable:img_sample_cement_stack",
+                businessId = BIZ_BUILDING,
+                branchId = BR_LEKKI
+            ),
+            SkuEntity(
+                id = "bm_lekki_rods",
+                templateId = bm,
+                name = "16mm High-Tensile Steel Rods",
+                skuCode = "STL-LEK-16",
+                category = "Reinforcement Steel",
+                bulkUnitName = "Bundle",
+                retailUnitName = "Rod",
+                unitsPerBulk = 10,
+                openingStock = 50,
+                currentBookStock = 38,
+                lastVerifiedCount = 36,
+                reorderPoint = 20,
+                costPriceNaira = 16500.0,
+                previousCostPriceNaira = 15800.0,
+                sellingPriceNaira = 18600.0,
+                marginPercentFloor = 11.0,
+                regulatoryCode = "SON NIS 117:2004",
+                expiryDateIso = null,
+                sampleDrawableKey = "drawable:img_sample_cement_stack",
+                businessId = BIZ_BUILDING,
+                branchId = BR_LEKKI
+            )
+        )
+
+        val lekkiLedger = listOf(
+            StockLedgerEntity(
+                id = "led_lekki_1",
+                templateId = bm,
+                skuId = "bm_lekki_bua",
+                skuName = "BUA Cement 50kg (Lekki)",
+                eventType = LedgerEventType.SALE.name,
+                deltaUnits = -12,
+                balanceAfter = 68,
+                unitValueNaira = 8950.0,
+                note = "Transfer / POS sale (12 Bags)",
+                staffName = "Tunde (Manager)",
+                staffRole = "Manager",
+                timestampMs = now - 3 * HOUR_MS,
+                synced = true,
+                businessId = BIZ_BUILDING,
+                branchId = BR_LEKKI
+            ),
+            StockLedgerEntity(
+                id = "led_lekki_2",
+                templateId = bm,
+                skuId = "bm_lekki_rods",
+                skuName = "16mm High-Tensile Steel Rods",
+                eventType = LedgerEventType.SALE.name,
+                deltaUnits = -12,
+                balanceAfter = 38,
+                unitValueNaira = 18600.0,
+                note = "On-Credit: Lekki Heights Site (12 Rods)",
+                staffName = "Tunde (Manager)",
+                staffRole = "Manager",
+                timestampMs = now - 6 * HOUR_MS,
+                synced = true,
+                businessId = BIZ_BUILDING,
+                branchId = BR_LEKKI
+            )
+        )
+
+        val lekkiCustomers = listOf(
+            CreditCustomerEntity(
+                id = "cust_lekki_1",
+                templateId = bm,
+                customerName = "Arc. Bimbo Ogunleye",
+                phoneNumber = "0803 712 4409",
+                businessOrSiteName = "Lekki Heights Project",
+                creditLimitNaira = 900_000.0,
+                outstandingBalanceNaira = 223_200.0,
+                lastPurchaseSummary = "12 16mm Steel Rods",
+                oldestInvoiceTimestampMs = now - 7 * DAY_MS,
+                lastPaymentTimestampMs = now - 14 * DAY_MS,
+                businessId = BIZ_BUILDING,
+                branchId = BR_LEKKI
+            )
+        )
+
+        val mappedSkus = skus.map { s ->
+            val (bizId, brId) = workspaceForTemplate(s.templateId)
+            s.copy(businessId = bizId, branchId = brId)
+        } + lekkiSkus
+
+        val mappedLedger = ledger.map { l ->
+            val (bizId, brId) = workspaceForTemplate(l.templateId)
+            l.copy(businessId = bizId, branchId = brId)
+        } + lekkiLedger
+
+        val mappedAudits = audits.map { a ->
+            val (bizId, brId) = workspaceForTemplate(a.templateId)
+            val status = com.example.data.model.AuditChainStatus.compute(a.varianceUnits, a.synced).label
+            a.copy(
+                businessId = bizId,
+                branchId = brId,
+                auditChainStatus = status,
+                varianceReason = if (a.varianceUnits != 0) "Recount" else ""
+            )
+        }
+
+        val mappedIntakes = intakes.map { i ->
+            val (bizId, brId) = workspaceForTemplate(i.templateId)
+            i.copy(businessId = bizId, branchId = brId)
+        }
+
+        val mappedCustomers = customers.map { c ->
+            val (bizId, brId) = workspaceForTemplate(c.templateId)
+            c.copy(businessId = bizId, branchId = brId)
+        } + lekkiCustomers
+
+        val mappedCreditTxs = creditTxs.map { t ->
+            val (bizId, brId) = workspaceForTemplate(t.templateId)
+            t.copy(businessId = bizId, branchId = brId)
+        }
+
         return Bundle(
-            skus = skus,
-            ledger = ledger,
-            audits = audits,
-            intakes = intakes,
-            customers = customers,
-            creditTxs = creditTxs
+            businesses = businesses,
+            branches = branches,
+            skus = mappedSkus,
+            ledger = mappedLedger,
+            audits = mappedAudits,
+            intakes = mappedIntakes,
+            customers = mappedCustomers,
+            creditTxs = mappedCreditTxs
         )
     }
 }

@@ -78,6 +78,8 @@ class ExampleRobolectricTest {
             val dao = db.dao()
             val bundle = SeedData.create(now = 1_770_000_000_000L)
             dao.resetAllWithSeed(
+                businesses = bundle.businesses,
+                branches = bundle.branches,
                 skus = bundle.skus,
                 ledger = bundle.ledger,
                 audits = bundle.audits,
@@ -90,6 +92,8 @@ class ExampleRobolectricTest {
 
             // Reject sale exceeding book stock (bm_paint has 9 buckets)
             val overStock = repo.submitSale(
+                businessId = SeedData.BIZ_BUILDING,
+                branchId = SeedData.BR_ORILE,
                 templateId = "building_materials",
                 skuId = "bm_paint",
                 inputQuantity = 10,
@@ -105,6 +109,8 @@ class ExampleRobolectricTest {
 
             // Reject credit sale exceeding credit limit (cust_bm_1 limit 850k, owed 345k, 12 coils @ 51k = 612k -> 957k > 850k)
             val overCredit = repo.submitSale(
+                businessId = SeedData.BIZ_BUILDING,
+                branchId = SeedData.BR_ORILE,
                 templateId = "building_materials",
                 skuId = "bm_cable",
                 inputQuantity = 12,
@@ -118,9 +124,11 @@ class ExampleRobolectricTest {
             assertTrue(overCredit.isFailure)
             assertEquals(18, dao.getSkuById("bm_cable")?.currentBookStock)
 
-            // Adding new custom SKU creates unsynced OPENING ledger entry
+            // Adding new custom SKU creates unsynced OPENING ledger entry scoped to ORILE branch only
             val customSku = SkuEntity(
                 id = "custom_test_1",
+                businessId = SeedData.BIZ_BUILDING,
+                branchId = SeedData.BR_ORILE,
                 templateId = "building_materials",
                 name = "Test Wheelbarrow",
                 skuCode = "CUST-WB-1",
@@ -141,14 +149,16 @@ class ExampleRobolectricTest {
                 sampleDrawableKey = null
             )
             repo.upsertCustomSku(customSku, isNew = true, isOnline = false)
-            val unsyncedLedger = dao.getUnsyncedLedger()
+            val orileUnsynced = dao.getUnsyncedLedgerByWorkspace(SeedData.BIZ_BUILDING, SeedData.BR_ORILE)
+            val lekkiUnsynced = dao.getUnsyncedLedgerByWorkspace(SeedData.BIZ_BUILDING, SeedData.BR_LEKKI)
             assertTrue(
-                unsyncedLedger.any {
+                orileUnsynced.any {
                     it.skuId == "custom_test_1" &&
                         it.eventType == LedgerEventType.OPENING.name &&
                         it.deltaUnits == 10
                 }
             )
+            assertTrue(lekkiUnsynced.none { it.skuId == "custom_test_1" })
         } finally {
             db.close()
         }

@@ -1,7 +1,11 @@
 package com.example
 
 import android.content.SharedPreferences
+import com.example.data.local.LocalSubscriptionStore
 import com.example.data.local.SeedData
+import com.example.data.model.AuditChainStatus
+import com.example.data.model.PlanCheckoutMethod
+import com.example.data.model.SubscriptionPlanId
 import com.example.util.ComplianceValidator
 import com.example.util.NairaFormatter
 import com.example.util.OwnerPinManager
@@ -65,6 +69,79 @@ class ExampleUnitTest {
         assertEquals(OwnerPinManager.VerifyResult.LockedOut(30), locked)
         assertTrue(manager.verifyPin(uid, "2580", nowMs = 15_000L) is OwnerPinManager.VerifyResult.LockedOut)
         assertEquals(OwnerPinManager.VerifyResult.Success, manager.verifyPin(uid, "2580", nowMs = 33_000L))
+    }
+
+    @Test
+    fun seedData_partitionsBranchesAndBusinessesWithZeroCrossTenantLeakage() {
+        val bundle = SeedData.create(now = 1_770_000_000_000L)
+
+        assertTrue(bundle.businesses.size >= 4)
+        assertTrue(bundle.branches.size >= 5)
+
+        val orileSkus = bundle.skus.filter { it.businessId == SeedData.BIZ_BUILDING && it.branchId == SeedData.BR_ORILE }
+        val lekkiSkus = bundle.skus.filter { it.businessId == SeedData.BIZ_BUILDING && it.branchId == SeedData.BR_LEKKI }
+        assertTrue(orileSkus.isNotEmpty())
+        assertTrue(lekkiSkus.isNotEmpty())
+        assertTrue(orileSkus.map { it.id }.intersect(lekkiSkus.map { it.id }.toSet()).isEmpty())
+
+        val orileCustomers = bundle.customers.filter { it.businessId == SeedData.BIZ_BUILDING && it.branchId == SeedData.BR_ORILE }
+        val lekkiCustomers = bundle.customers.filter { it.businessId == SeedData.BIZ_BUILDING && it.branchId == SeedData.BR_LEKKI }
+        assertTrue(orileCustomers.map { it.id }.intersect(lekkiCustomers.map { it.id }.toSet()).isEmpty())
+
+        val branchIds = bundle.branches.map { it.id }.toSet()
+        assertTrue(bundle.skus.all { it.branchId in branchIds })
+        assertTrue(bundle.ledger.all { it.branchId in branchIds })
+        assertTrue(bundle.customers.all { it.branchId in branchIds })
+    }
+
+    @Test
+    fun ownerPinManager_isolatesPinsAndLockoutsPerBusiness() {
+        val manager = OwnerPinManager(InMemorySharedPreferences())
+        val uid = "owner_multi_uid"
+
+        assertTrue(manager.setPin(uid, "biz_alpha", "1234"))
+        assertFalse(manager.hasPin(uid, "biz_beta"))
+        assertTrue(manager.setPin(uid, "biz_beta", "9876"))
+
+        assertEquals(OwnerPinManager.VerifyResult.Success, manager.verifyPin(uid, "biz_alpha", "1234", nowMs = 1000L))
+        assertEquals(OwnerPinManager.VerifyResult.Success, manager.verifyPin(uid, "biz_beta", "9876", nowMs = 1000L))
+        assertTrue(manager.verifyPin(uid, "biz_alpha", "9876", nowMs = 1000L) is OwnerPinManager.VerifyResult.Invalid)
+        assertTrue(manager.verifyPin(uid, "biz_beta", "1234", nowMs = 1000L) is OwnerPinManager.VerifyResult.Invalid)
+
+        repeat(5) {
+            manager.verifyPin(uid, "biz_alpha", "0000", nowMs = 2000L)
+        }
+        assertTrue(manager.verifyPin(uid, "biz_alpha", "1234", nowMs = 3000L) is OwnerPinManager.VerifyResult.LockedOut)
+        assertEquals(OwnerPinManager.VerifyResult.Success, manager.verifyPin(uid, "biz_beta", "9876", nowMs = 3000L))
+    }
+
+    @Test
+    fun localSubscriptionStore_isolatesPlansAndRoadmapVotesPerBusiness() {
+        val prefs = InMemorySharedPreferences()
+        val store = LocalSubscriptionStore(prefs, initialBusinessId = "biz_one")
+
+        assertEquals(SubscriptionPlanId.TRIAL, store.subscriptionState.value.activePlan)
+        store.activatePlan(SubscriptionPlanId.GROWTH, PlanCheckoutMethod.BANK_TRANSFER)
+        val firstFeatureId = store.comingSoonFeatures.value.first().id
+        val voted = store.toggleFeatureNotifyMe(firstFeatureId)
+        assertTrue(voted?.notifiedByUser == true)
+
+        store.switchBusiness("biz_two")
+        assertEquals(SubscriptionPlanId.TRIAL, store.subscriptionState.value.activePlan)
+        assertFalse(store.comingSoonFeatures.value.first { it.id == firstFeatureId }.notifiedByUser)
+
+        store.switchBusiness("biz_one")
+        assertEquals(SubscriptionPlanId.GROWTH, store.subscriptionState.value.activePlan)
+        assertTrue(store.comingSoonFeatures.value.first { it.id == firstFeatureId }.notifiedByUser)
+    }
+
+    @Test
+    fun auditChainStatus_computesQueuedVarianceFlaggedAndVerified() {
+        assertEquals(AuditChainStatus.QUEUED, AuditChainStatus.compute(varianceUnits = 0, synced = false))
+        assertEquals(AuditChainStatus.QUEUED, AuditChainStatus.compute(varianceUnits = -5, synced = false))
+        assertEquals(AuditChainStatus.VARIANCE_FLAGGED, AuditChainStatus.compute(varianceUnits = -3, synced = true))
+        assertEquals(AuditChainStatus.VARIANCE_FLAGGED, AuditChainStatus.compute(varianceUnits = 2, synced = true))
+        assertEquals(AuditChainStatus.VERIFIED, AuditChainStatus.compute(varianceUnits = 0, synced = true))
     }
 }
 

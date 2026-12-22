@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -69,12 +70,15 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.local.SkuEntity
 import com.example.data.model.UserRole
+import com.example.ui.components.AddBranchDialog
+import com.example.ui.components.BusinessOnboardingSheet
 import com.example.ui.components.BuyerShopPreviewSheet
 import com.example.ui.components.CustomSkuDialog
 import com.example.ui.components.ManagerPermissionsSheet
 import com.example.ui.components.ShareAndSellSheet
 import com.example.ui.components.StockLensTopChrome
 import com.example.ui.components.VoiceAssistantSheet
+import com.example.ui.components.WorkspaceSwitcherSheet
 import com.example.ui.screens.CameraAuditScreen
 import com.example.ui.screens.CounterSalesScreen
 import com.example.ui.screens.DashboardScreen
@@ -171,6 +175,14 @@ fun StockLensApp(viewModel: StockLensViewModel) {
     val comingSoonFeatures by viewModel.comingSoonFeatures.collectAsStateWithLifecycle()
     val hasOwnerPin by viewModel.hasOwnerPin.collectAsStateWithLifecycle()
     val ownerPinDialog by viewModel.ownerPinDialog.collectAsStateWithLifecycle()
+    val businesses by viewModel.businesses.collectAsStateWithLifecycle()
+    val allBranches by viewModel.allBranches.collectAsStateWithLifecycle()
+    val activeBusinessId by viewModel.activeBusinessId.collectAsStateWithLifecycle()
+    val activeBranchId by viewModel.activeBranchId.collectAsStateWithLifecycle()
+    val activeBusiness by viewModel.activeBusiness.collectAsStateWithLifecycle()
+    val activeBranch by viewModel.activeBranch.collectAsStateWithLifecycle()
+    val activeVerticalPack by viewModel.activeVerticalPack.collectAsStateWithLifecycle()
+    val planEntitlements by viewModel.planEntitlements.collectAsStateWithLifecycle()
 
     var showPermissionsSheet by remember { mutableStateOf(false) }
     var showVoiceSheet by remember { mutableStateOf(false) }
@@ -181,10 +193,13 @@ fun StockLensApp(viewModel: StockLensViewModel) {
     var showCustomSkuDialog by remember { mutableStateOf(false) }
     var editingSku by remember { mutableStateOf<SkuEntity?>(null) }
     var ledgerQuickAction by remember { mutableStateOf<String?>(null) }
+    var showWorkspaceSwitcher by remember { mutableStateOf(false) }
+    var showBusinessOnboarding by remember { mutableStateOf(false) }
+    var showAddBranchDialog by remember { mutableStateOf(false) }
 
     fun canAccess(route: String): Boolean = when (role) {
         UserRole.OWNER -> true
-        UserRole.ATTENDANT -> route in setOf(ROUTE_COMMAND, ROUTE_SCAN_AUDIT, ROUTE_COUNTER, ROUTE_RESTOCK)
+        UserRole.ATTENDANT -> route in setOf(ROUTE_COMMAND, ROUTE_SCAN_AUDIT, ROUTE_INTAKE, ROUTE_COUNTER, ROUTE_RESTOCK)
         UserRole.MANAGER -> when (route) {
             ROUTE_PLANS -> false
             ROUTE_COUNTER -> permissions.allowCounterSales || permissions.viewCreditLedger || permissions.viewAuditHistory
@@ -300,9 +315,49 @@ fun StockLensApp(viewModel: StockLensViewModel) {
         )
     }
 
+    if (showWorkspaceSwitcher) {
+        WorkspaceSwitcherSheet(
+            businesses = businesses,
+            allBranches = allBranches,
+            activeBusinessId = activeBusinessId,
+            activeBranchId = activeBranchId,
+            entitlements = planEntitlements,
+            canCreate = role == UserRole.OWNER,
+            onDismiss = { showWorkspaceSwitcher = false },
+            onSelectWorkspace = { bizId, brId ->
+                viewModel.selectWorkspace(bizId, brId)
+                showWorkspaceSwitcher = false
+            },
+            onOpenNewBusiness = {
+                showWorkspaceSwitcher = false
+                showBusinessOnboarding = true
+            },
+            onOpenAddBranch = {
+                showWorkspaceSwitcher = false
+                showAddBranchDialog = true
+            }
+        )
+    }
+
+    if (showBusinessOnboarding) {
+        BusinessOnboardingSheet(
+            onDismiss = { showBusinessOnboarding = false },
+            onCreateBusiness = viewModel::createNewBusiness
+        )
+    }
+
+    if (showAddBranchDialog) {
+        AddBranchDialog(
+            businessName = activeBusiness?.name ?: selectedTemplate.depotName,
+            onDismiss = { showAddBranchDialog = false },
+            onCreateBranch = viewModel::createNewBranch
+        )
+    }
+
     ownerPinDialog?.let { pinState ->
         OwnerPinDialog(
             state = pinState,
+            businessName = activeBusiness?.name ?: selectedTemplate.depotName,
             onSubmit = viewModel::submitOwnerPin,
             onDismiss = viewModel::dismissOwnerPinDialog
         )
@@ -327,6 +382,9 @@ fun StockLensApp(viewModel: StockLensViewModel) {
                         activePlanLabel = subscriptionState.activePlan.badgeLabel,
                         hasOwnerPin = hasOwnerPin,
                         selectedTemplate = selectedTemplate,
+                        activeBusinessName = activeBusiness?.name ?: selectedTemplate.depotName,
+                        activeBranchName = activeBranch?.name.orEmpty(),
+                        activeVerticalShortName = activeVerticalPack.shortName,
                         syncStatus = syncStatus,
                         canUseVoice = canUseVoice,
                         onSelectRole = viewModel::selectRole,
@@ -338,6 +396,7 @@ fun StockLensApp(viewModel: StockLensViewModel) {
                         onOpenPlans = { navigateTo(ROUTE_PLANS) },
                         onBackToOverview = { navigateTo(ROUTE_COMMAND) },
                         onSelectTemplate = viewModel::selectTemplate,
+                        onOpenWorkspaceSwitcher = { showWorkspaceSwitcher = true },
                         onSyncClick = viewModel::syncPendingNow,
                         onToggleOfflineSim = viewModel::toggleSimulatedOffline,
                         onResetDemo = viewModel::resetDemoData,
@@ -423,9 +482,11 @@ fun StockLensApp(viewModel: StockLensViewModel) {
                                     ledgerQuickAction = action
                                     navigateTo(ROUTE_COUNTER)
                                 },
+                                onNavigateToIntake = { navigateTo(ROUTE_INTAKE) },
                                 onOpenStorefront = { navigateTo(ROUTE_RESTOCK) },
                                 onOpenVoice = { showVoiceSheet = true },
-                                onCopiedToast = viewModel::showMessage
+                                onCopiedToast = viewModel::showMessage,
+                                syncStatus = syncStatus
                             )
                         }
                         composable(ROUTE_SCAN_AUDIT) {
@@ -436,11 +497,27 @@ fun StockLensApp(viewModel: StockLensViewModel) {
                                 auditAiState = auditAiState,
                                 gpsStamp = gpsStamp,
                                 deviceStampId = viewModel.deviceStampId,
+                                activeVerticalPack = activeVerticalPack,
+                                isOnline = syncStatus.effectiveOnline,
                                 onRunVisionCount = viewModel::runStockCountVision,
                                 onRefreshGps = viewModel::refreshGpsStamp,
                                 onOpenWaybillIntake = { navigateTo(ROUTE_INTAKE) },
+                                onOpenVoice = { showVoiceSheet = true },
                                 onClose = { navigateTo(ROUTE_COMMAND) },
-                                onSubmitAudit = viewModel::submitCameraAudit
+                                onSubmitAudit = { skuId, aiCount, physCount, explanation, confidence, lightFlag, bmp, fallbackKey, reason, evidence ->
+                                    viewModel.submitCameraAudit(
+                                        skuId = skuId,
+                                        aiDetectedCount = aiCount,
+                                        confirmedPhysicalCount = physCount,
+                                        aiExplanation = explanation,
+                                        confidenceScore = confidence,
+                                        lightingFlag = lightFlag,
+                                        imageBitmap = bmp,
+                                        fallbackDrawableKey = fallbackKey,
+                                        varianceReason = reason,
+                                        voiceNoteOrEvidence = evidence
+                                    )
+                                }
                             )
                         }
                         composable(ROUTE_INTAKE) {
@@ -526,7 +603,12 @@ fun StockLensApp(viewModel: StockLensViewModel) {
                                 onBack = { navigateTo(ROUTE_COMMAND) },
                                 onSelectBillingCycle = viewModel::setBillingCycle,
                                 onActivatePlan = viewModel::activatePlan,
-                                onToggleNotifyFeature = viewModel::toggleFeatureNotifyMe
+                                onToggleNotifyFeature = viewModel::toggleFeatureNotifyMe,
+                                entitlements = planEntitlements,
+                                totalBusinessesCount = businesses.size.coerceAtLeast(1),
+                                activeBusinessBranchesCount = allBranches.count { it.businessId == activeBusinessId }.coerceAtLeast(1),
+                                totalBranchesCount = allBranches.size.coerceAtLeast(1),
+                                activeBusinessName = activeBusiness?.name.orEmpty()
                             )
                         }
                     }
@@ -609,6 +691,7 @@ private fun AppleBottomTabBar(
 @Composable
 private fun OwnerPinDialog(
     state: OwnerPinDialogState,
+    businessName: String,
     onSubmit: (pin: String, confirmPin: String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -622,13 +705,14 @@ private fun OwnerPinDialog(
         OwnerPinDialogMode.UNLOCK_OWNER -> "Enter Owner PIN"
         OwnerPinDialogMode.CHANGE_PIN -> "Set / Change Owner PIN"
     }
+    val scopeSuffix = if (businessName.isNotBlank()) " ($businessName)" else ""
     val subtitle = when (state.mode) {
         OwnerPinDialogMode.CREATE_BEFORE_STAFF_LOCK ->
-            "Create a 4–6 digit PIN so staff in ${state.pendingTargetRole?.label ?: "Staff"} View cannot unlock Owner Mode."
+            "Create a 4–6 digit PIN$scopeSuffix so staff in ${state.pendingTargetRole?.label ?: "Staff"} View cannot unlock Owner Mode."
         OwnerPinDialogMode.UNLOCK_OWNER ->
-            "Verify your Owner PIN to view cost prices, margins, plans, and Manager controls."
+            "Verify your Owner PIN$scopeSuffix to view cost prices, margins, plans, and Manager controls."
         OwnerPinDialogMode.CHANGE_PIN ->
-            "Choose a 4–6 digit numeric PIN to protect Owner Mode on shared devices."
+            "Choose a 4–6 digit numeric PIN$scopeSuffix to protect Owner Mode on shared devices."
     }
 
     AlertDialog(
@@ -636,7 +720,10 @@ private fun OwnerPinDialog(
         containerColor = PureWhite,
         title = { Text(title, color = InkPrimary) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,

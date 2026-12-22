@@ -99,6 +99,8 @@ fun ManagerPermissions.toUpdateMap(): Map<String, Any> = mapOf(
 data class FirestoreSku(
     @DocumentId val id: String = "",
     val templateId: String = "",
+    val businessId: String = "",
+    val branchId: String = "",
     val name: String = "",
     val skuCode: String = "",
     val category: String = "",
@@ -140,12 +142,16 @@ data class FirestoreSku(
         regulatoryCode = regulatoryCode,
         expiryDateIso = expiryDateIso,
         sampleDrawableKey = sampleDrawableKey,
-        countingMode = countingMode.ifBlank { "Stack / Layers" }
+        countingMode = countingMode.ifBlank { "Stack / Layers" },
+        businessId = businessId.ifBlank { defaultBusinessId(templateId) },
+        branchId = branchId.ifBlank { defaultBranchId(templateId) }
     )
 }
 
 fun SkuEntity.toCreateMap(): Map<String, Any> = buildMap {
     put("templateId", templateId)
+    put("businessId", businessId.take(80))
+    put("branchId", branchId.take(80))
     put("name", name.take(160))
     put("skuCode", skuCode.take(60))
     put("category", category.take(80))
@@ -193,6 +199,8 @@ fun SkuEntity.toUpdateMap(): Map<String, Any> = buildMap {
 data class FirestoreAuditLog(
     @DocumentId val id: String = "",
     val templateId: String = "",
+    val businessId: String = "",
+    val branchId: String = "",
     val skuId: String = "",
     val skuName: String = "",
     val bookStockAtAudit: Int = 0,
@@ -209,6 +217,9 @@ data class FirestoreAuditLog(
     val gpsCoordinates: String = "",
     val deviceId: String = "",
     val timestampMs: Long = 0L,
+    val varianceReason: String = "",
+    val voiceNoteOrEvidence: String = "",
+    val auditChainStatus: String = "Verified",
     @ServerTimestamp val createdAt: Timestamp? = null
 ) {
     fun toEntity() = AuditLogEntity(
@@ -230,12 +241,21 @@ data class FirestoreAuditLog(
         gpsCoordinates = gpsCoordinates,
         deviceId = deviceId,
         timestampMs = timestampMs,
-        synced = true
+        synced = true,
+        businessId = businessId.ifBlank { defaultBusinessId(templateId) },
+        branchId = branchId.ifBlank { defaultBranchId(templateId) },
+        varianceReason = varianceReason,
+        voiceNoteOrEvidence = voiceNoteOrEvidence,
+        auditChainStatus = auditChainStatus.ifBlank {
+            com.example.data.model.AuditChainStatus.compute(varianceUnits, true).label
+        }
     )
 }
 
 fun AuditLogEntity.toCreateMap(): Map<String, Any> = mapOf(
     "templateId" to templateId,
+    "businessId" to businessId.take(80),
+    "branchId" to branchId.take(80),
     "skuId" to skuId,
     "skuName" to skuName,
     "bookStockAtAudit" to bookStockAtAudit,
@@ -252,6 +272,9 @@ fun AuditLogEntity.toCreateMap(): Map<String, Any> = mapOf(
     "gpsCoordinates" to gpsCoordinates,
     "deviceId" to deviceId,
     "timestampMs" to timestampMs,
+    "varianceReason" to varianceReason.take(100),
+    "voiceNoteOrEvidence" to voiceNoteOrEvidence.take(400),
+    "auditChainStatus" to com.example.data.model.AuditChainStatus.compute(varianceUnits, true).label,
     "createdAt" to FieldValue.serverTimestamp()
 )
 
@@ -260,6 +283,8 @@ fun AuditLogEntity.toCreateMap(): Map<String, Any> = mapOf(
 data class FirestoreIntakeRecord(
     @DocumentId val id: String = "",
     val templateId: String = "",
+    val businessId: String = "",
+    val branchId: String = "",
     val supplierName: String = "",
     val waybillNumber: String = "",
     val skuId: String? = null,
@@ -310,12 +335,16 @@ data class FirestoreIntakeRecord(
         nearExpiryFlag = nearExpiryFlag,
         staffName = staffName,
         timestampMs = timestampMs,
-        synced = true
+        synced = true,
+        businessId = businessId.ifBlank { defaultBusinessId(templateId) },
+        branchId = branchId.ifBlank { defaultBranchId(templateId) }
     )
 }
 
 fun IntakeRecordEntity.toCreateMap(): Map<String, Any> = buildMap {
     put("templateId", templateId)
+    put("businessId", businessId.take(80))
+    put("branchId", branchId.take(80))
     put("supplierName", supplierName.take(160))
     put("waybillNumber", waybillNumber.take(80))
     skuId?.let { put("skuId", it) }
@@ -353,6 +382,8 @@ fun IntakeRecordEntity.toUpdateMap(): Map<String, Any> = mapOf(
 data class FirestoreStockLedgerEntry(
     @DocumentId val id: String = "",
     val templateId: String = "",
+    val businessId: String = "",
+    val branchId: String = "",
     val skuId: String = "",
     val skuName: String = "",
     val eventType: String = "SALE",
@@ -378,12 +409,16 @@ data class FirestoreStockLedgerEntry(
         staffName = staffName,
         staffRole = staffRole,
         timestampMs = timestampMs,
-        synced = true
+        synced = true,
+        businessId = businessId.ifBlank { defaultBusinessId(templateId) },
+        branchId = branchId.ifBlank { defaultBranchId(templateId) }
     )
 }
 
 fun StockLedgerEntity.toCreateMap(): Map<String, Any> = mapOf(
     "templateId" to templateId,
+    "businessId" to businessId.take(80),
+    "branchId" to branchId.take(80),
     "skuId" to skuId,
     "skuName" to skuName.take(160),
     "eventType" to eventType,
@@ -402,6 +437,8 @@ fun StockLedgerEntity.toCreateMap(): Map<String, Any> = mapOf(
 data class FirestoreCreditCustomer(
     @DocumentId val id: String = "",
     val templateId: String = "",
+    val businessId: String = "",
+    val branchId: String = "",
     val customerName: String = "",
     val phoneNumber: String = "",
     val businessOrSiteName: String = "",
@@ -423,12 +460,16 @@ data class FirestoreCreditCustomer(
         outstandingBalanceNaira = outstandingBalanceNaira,
         lastPurchaseSummary = lastPurchaseSummary,
         oldestInvoiceTimestampMs = oldestInvoiceTimestampMs,
-        lastPaymentTimestampMs = lastPaymentTimestampMs
+        lastPaymentTimestampMs = lastPaymentTimestampMs,
+        businessId = businessId.ifBlank { defaultBusinessId(templateId) },
+        branchId = branchId.ifBlank { defaultBranchId(templateId) }
     )
 }
 
 fun CreditCustomerEntity.toCreateMap(): Map<String, Any> = mapOf(
     "templateId" to templateId,
+    "businessId" to businessId.take(80),
+    "branchId" to branchId.take(80),
     "customerName" to customerName.take(140),
     "phoneNumber" to phoneNumber.take(40),
     "businessOrSiteName" to businessOrSiteName.take(160),
@@ -453,6 +494,8 @@ fun CreditCustomerEntity.toUpdateMap(): Map<String, Any> = mapOf(
 data class FirestoreCreditTransaction(
     @DocumentId val id: String = "",
     val templateId: String = "",
+    val businessId: String = "",
+    val branchId: String = "",
     val customerId: String = "",
     val customerName: String = "",
     val type: String = "CHARGE",
@@ -472,12 +515,16 @@ data class FirestoreCreditTransaction(
         note = note,
         staffName = staffName,
         timestampMs = timestampMs,
-        synced = true
+        synced = true,
+        businessId = businessId.ifBlank { defaultBusinessId(templateId) },
+        branchId = branchId.ifBlank { defaultBranchId(templateId) }
     )
 }
 
 fun CreditTransactionEntity.toCreateMap(): Map<String, Any> = mapOf(
     "templateId" to templateId,
+    "businessId" to businessId.take(80),
+    "branchId" to branchId.take(80),
     "customerId" to customerId,
     "customerName" to customerName.take(140),
     "type" to type,
@@ -487,3 +534,17 @@ fun CreditTransactionEntity.toCreateMap(): Map<String, Any> = mapOf(
     "timestampMs" to timestampMs,
     "createdAt" to FieldValue.serverTimestamp()
 )
+
+private fun defaultBusinessId(templateId: String): String = when (templateId) {
+    "pharmacy" -> "biz_pharmacy"
+    "beverage" -> "biz_beverage"
+    "fmcg" -> "biz_fmcg"
+    else -> "biz_building"
+}
+
+private fun defaultBranchId(templateId: String): String = when (templateId) {
+    "pharmacy" -> "br_wuse"
+    "beverage" -> "br_onitsha"
+    "fmcg" -> "br_ikeja"
+    else -> "br_orile"
+}

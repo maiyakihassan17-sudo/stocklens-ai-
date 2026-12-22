@@ -11,10 +11,13 @@ import com.example.ai.VoiceSystemBridge
 import com.example.ai.VoiceUiState
 import com.example.data.StockLensRepository
 import com.example.data.local.AuditLogEntity
+import com.example.data.local.BranchEntity
+import com.example.data.local.BusinessEntity
 import com.example.data.local.CreditCustomerEntity
 import com.example.data.local.CreditTransactionEntity
 import com.example.data.local.IntakeRecordEntity
 import com.example.data.local.LocalSubscriptionStore
+import com.example.data.local.SeedData
 import com.example.data.local.SkuEntity
 import com.example.data.local.StockLedgerEntity
 import com.example.data.model.AiOperationState
@@ -28,8 +31,10 @@ import com.example.data.model.CountingMode
 import com.example.data.model.IndustryTemplate
 import com.example.data.model.LedgerEventType
 import com.example.data.model.ManagerPermissions
+import com.example.data.model.OcrEvidenceEntry
 import com.example.data.model.PaymentMethod
 import com.example.data.model.PlanCheckoutMethod
+import com.example.data.model.PlanEntitlements
 import com.example.data.model.StockCountAiResult
 import com.example.data.model.StoreDepartment
 import com.example.data.model.SubscriptionPlanId
@@ -38,6 +43,7 @@ import com.example.data.model.SupplierAiEvaluation
 import com.example.data.model.SupplierReliabilitySummary
 import com.example.data.model.SupplierTier
 import com.example.data.model.UserRole
+import com.example.data.model.VerticalPack
 import com.example.data.model.WaybillOcrResult
 import com.example.util.BitmapHelper
 import com.example.util.ComplianceValidator
@@ -59,6 +65,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -84,6 +91,11 @@ data class DashboardMetrics(
     val todayCreditIssuedNaira: Double = 0.0,
     val activeVarianceCount: Int = 0,
     val varianceValueAtRiskNaira: Double = 0.0,
+    val varianceRatePercent: Double = 0.0,
+    val overdueCreditNaira: Double = 0.0,
+    val overdueCreditCount: Int = 0,
+    val trustExceptionsCount: Int = 0,
+    val lowVisibilityAuditsCount: Int = 0,
     val alertsCount: Int = 0,
     val lowStockSkus: List<SkuEntity> = emptyList(),
     val varianceSkus: List<SkuEntity> = emptyList(),
@@ -94,7 +106,8 @@ data class DashboardMetrics(
 data class SyncStatusState(
     val isOnline: Boolean = true,
     val simulatedOffline: Boolean = false,
-    val pendingCount: Int = 0
+    val pendingCount: Int = 0,
+    val lastSyncedAtMs: Long? = null
 ) {
     val effectiveOnline: Boolean get() = isOnline && !simulatedOffline
 }
@@ -113,67 +126,129 @@ class StockLensViewModel(
     private val _userRole = MutableStateFlow(UserRole.OWNER)
     val userRole: StateFlow<UserRole> = _userRole.asStateFlow()
 
+    // Multi-business & branch registry
+    val businesses: StateFlow<List<BusinessEntity>> = repository.observeBusinesses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allBranches: StateFlow<List<BranchEntity>> = repository.observeAllBranches()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _activeBusinessId = MutableStateFlow(SeedData.BIZ_BUILDING)
+    val activeBusinessId: StateFlow<String> = _activeBusinessId.asStateFlow()
+
+    private val _activeBranchId = MutableStateFlow(SeedData.BR_ORILE)
+    val activeBranchId: StateFlow<String> = _activeBranchId.asStateFlow()
+
+    private val activeWorkspace: StateFlow<Pair<String, String>> = combine(
+        _activeBusinessId,
+        _activeBranchId
+    ) { bizId, brId -> bizId to brId }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SeedData.BIZ_BUILDING to SeedData.BR_ORILE)
+
+    val activeBusiness: StateFlow<BusinessEntity?> = combine(businesses, _activeBusinessId) { list, id ->
+        list.firstOrNull { it.id == id } ?: list.firstOrNull()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val activeBranch: StateFlow<BranchEntity?> = combine(allBranches, _activeBranchId, _activeBusinessId) { list, brId, bizId ->
+        list.firstOrNull { it.id == brId && it.businessId == bizId }
+            ?: list.firstOrNull { it.businessId == bizId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val activeVerticalPack: StateFlow<VerticalPack> = activeBusiness
+        .map { biz -> biz?.let { VerticalPack.fromId(it.verticalPackId) } ?: VerticalPack.CEMENT_BUILDING }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VerticalPack.CEMENT_BUILDING)
+
+    private val _selectedTemplate = MutableStateFlow(IndustryTemplate.BUILDING_MATERIALS)
+    val selectedTemplate: StateFlow<IndustryTemplate> = _selectedTemplate.asStateFlow()
+
+    // Scoped Owner PIN Manager (isolated strictly per userId + businessId)
     private val ownerPinManager = OwnerPinManager(appContext)
-    private val _hasOwnerPin = MutableStateFlow(ownerPinManager.hasPin(currentUserId))
+    private val _hasOwnerPin = MutableStateFlow(ownerPinManager.hasPin(currentUserId, SeedData.BIZ_BUILDING))
     val hasOwnerPin: StateFlow<Boolean> = _hasOwnerPin.asStateFlow()
 
     private val _ownerPinDialog = MutableStateFlow<OwnerPinDialogState?>(null)
     val ownerPinDialog: StateFlow<OwnerPinDialogState?> = _ownerPinDialog.asStateFlow()
 
-    private val _selectedTemplate = MutableStateFlow(IndustryTemplate.BUILDING_MATERIALS)
-    val selectedTemplate: StateFlow<IndustryTemplate> = _selectedTemplate.asStateFlow()
-
     private val _simulatedOffline = MutableStateFlow(false)
+    private val _lastSyncedAtMs = MutableStateFlow<Long?>(null)
+    val lastSyncedAtMs: StateFlow<Long?> = _lastSyncedAtMs.asStateFlow()
 
     private val _networkOnline = DeviceTelemetryHelper.observeNetworkConnectivity(appContext)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    private val pendingSyncCount: StateFlow<Int> = activeWorkspace
+        .flatMapLatest { (bizId, brId) -> repository.observePendingSyncCount(bizId, brId) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     val syncStatus: StateFlow<SyncStatusState> = combine(
         _networkOnline,
         _simulatedOffline,
-        repository.observePendingSyncCount()
-    ) { online, simOffline, pending ->
+        pendingSyncCount,
+        _lastSyncedAtMs
+    ) { online, simOffline, pending, lastSync ->
         SyncStatusState(
             isOnline = online,
             simulatedOffline = simOffline,
-            pendingCount = pending
+            pendingCount = pending,
+            lastSyncedAtMs = lastSync
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SyncStatusState())
 
-    val managerPermissions: StateFlow<ManagerPermissions> = repository.managerPermissions
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ManagerPermissions())
+    // Per-workspace isolated in-memory caches (zero cross-tenant leakage)
+    private val permissionsByBusiness = mutableMapOf<String, ManagerPermissions>()
+    private val _managerPermissions = MutableStateFlow(ManagerPermissions())
+    val managerPermissions: StateFlow<ManagerPermissions> = _managerPermissions.asStateFlow()
 
-    val skus: StateFlow<List<SkuEntity>> = _selectedTemplate
-        .flatMapLatest { repository.observeSkus(it.id) }
+    private val buyerConfigByWorkspace = mutableMapOf<String, BuyerShopConfig>()
+    private val _buyerShopConfig = MutableStateFlow(BuyerShopConfig())
+    val buyerShopConfig: StateFlow<BuyerShopConfig> = _buyerShopConfig.asStateFlow()
+
+    private val buyerChatByWorkspace = mutableMapOf<String, List<BuyerChatMessage>>()
+    private val _buyerChatMessages = MutableStateFlow<List<BuyerChatMessage>>(emptyList())
+    val buyerChatMessages: StateFlow<List<BuyerChatMessage>> = _buyerChatMessages.asStateFlow()
+
+    private val ocrHistoryByWorkspace = mutableMapOf<String, List<OcrEvidenceEntry>>()
+    private val _ocrEvidenceHistory = MutableStateFlow<List<OcrEvidenceEntry>>(emptyList())
+    val ocrEvidenceHistory: StateFlow<List<OcrEvidenceEntry>> = _ocrEvidenceHistory.asStateFlow()
+
+    private fun workspaceKey(bizId: String = _activeBusinessId.value, brId: String = _activeBranchId.value): String =
+        "$bizId::$brId"
+
+    // Strictly partitioned workspace data streams
+    val skus: StateFlow<List<SkuEntity>> = activeWorkspace
+        .flatMapLatest { (bizId, brId) -> repository.observeSkus(bizId, brId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val auditLogs: StateFlow<List<AuditLogEntity>> = _selectedTemplate
-        .flatMapLatest { repository.observeAuditLogs(it.id) }
+    val auditLogs: StateFlow<List<AuditLogEntity>> = activeWorkspace
+        .flatMapLatest { (bizId, brId) -> repository.observeAuditLogs(bizId, brId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val ledgerEntries: StateFlow<List<StockLedgerEntity>> = _selectedTemplate
-        .flatMapLatest { repository.observeLedger(it.id) }
+    val ledgerEntries: StateFlow<List<StockLedgerEntity>> = activeWorkspace
+        .flatMapLatest { (bizId, brId) -> repository.observeLedger(bizId, brId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val intakeRecords: StateFlow<List<IntakeRecordEntity>> = _selectedTemplate
-        .flatMapLatest { repository.observeIntakeRecords(it.id) }
+    val intakeRecords: StateFlow<List<IntakeRecordEntity>> = activeWorkspace
+        .flatMapLatest { (bizId, brId) -> repository.observeIntakeRecords(bizId, brId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val creditCustomers: StateFlow<List<CreditCustomerEntity>> = _selectedTemplate
-        .flatMapLatest { repository.observeCreditCustomers(it.id) }
+    val creditCustomers: StateFlow<List<CreditCustomerEntity>> = activeWorkspace
+        .flatMapLatest { (bizId, brId) -> repository.observeCreditCustomers(bizId, brId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val creditTransactions: StateFlow<List<CreditTransactionEntity>> = _selectedTemplate
-        .flatMapLatest { repository.observeCreditTransactions(it.id) }
+    val creditTransactions: StateFlow<List<CreditTransactionEntity>> = activeWorkspace
+        .flatMapLatest { (bizId, brId) -> repository.observeCreditTransactions(bizId, brId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val dashboardMetrics: StateFlow<DashboardMetrics> = combine(
         skus,
         ledgerEntries,
         intakeRecords,
-        creditTransactions
-    ) { skuList, ledgerList, intakeList, creditTxList ->
+        creditTransactions,
+        creditCustomers
+    ) { skuList, ledgerList, intakeList, creditTxList, customerList ->
         val todayStartMs = startOfLocalDayMs()
+        val overdueThresholdDays = 14
 
         val totalStockVal = skuList.sumOf { it.currentBookStock * it.costPriceNaira }
         val todaySalesEntries = ledgerList
@@ -192,12 +267,23 @@ class StockLensViewModel(
         val varianceAtRisk = varianceSkus.sumOf {
             abs(it.lastVerifiedCount - it.currentBookStock) * it.costPriceNaira
         }
+        val varianceRate = if (skuList.isNotEmpty()) {
+            (varianceSkus.size * 100.0) / skuList.size
+        } else 0.0
+
+        val overdueCustomers = customerList.filter {
+            it.outstandingBalanceNaira > 0.0 &&
+                NairaFormatter.daysBetween(it.oldestInvoiceTimestampMs) >= overdueThresholdDays
+        }
+        val overdueNaira = overdueCustomers.sumOf { it.outstandingBalanceNaira }
+
         val lowStock = skuList.filter { it.currentBookStock <= it.reorderPoint }
         val costJumps = skuList.filter { it.costPriceNaira > it.previousCostPriceNaira * 1.03 }
         val quarantined = intakeList.count { it.complianceStatus == ComplianceStatus.QUARANTINED.name }
         val nearExpirySkus = skuList.count {
             !it.expiryDateIso.isNullOrBlank() && ComplianceValidator.isNearExpiry(it.expiryDateIso)
         }
+        val trustExceptions = varianceSkus.size + quarantined
 
         DashboardMetrics(
             totalStockValueNaira = totalStockVal,
@@ -207,11 +293,22 @@ class StockLensViewModel(
             todayCreditIssuedNaira = creditIssuedToday,
             activeVarianceCount = varianceSkus.size,
             varianceValueAtRiskNaira = varianceAtRisk,
+            varianceRatePercent = varianceRate,
+            overdueCreditNaira = overdueNaira,
+            overdueCreditCount = overdueCustomers.size,
+            trustExceptionsCount = trustExceptions,
+            lowVisibilityAuditsCount = 0,
             alertsCount = lowStock.size + costJumps.size + quarantined + nearExpirySkus,
             lowStockSkus = lowStock,
             varianceSkus = varianceSkus,
             costJumpSkus = costJumps,
             quarantinedCount = quarantined
+        )
+    }.combine(auditLogs) { base, audits ->
+        val lowVis = audits.count { it.lightingFlag }
+        base.copy(
+            lowVisibilityAuditsCount = lowVis,
+            trustExceptionsCount = base.trustExceptionsCount + lowVis
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardMetrics())
 
@@ -245,21 +342,23 @@ class StockLensViewModel(
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
-    private val _buyerShopConfig = MutableStateFlow(BuyerShopConfig())
-    val buyerShopConfig: StateFlow<BuyerShopConfig> = _buyerShopConfig.asStateFlow()
-
-    private val _buyerChatMessages = MutableStateFlow<List<BuyerChatMessage>>(emptyList())
-    val buyerChatMessages: StateFlow<List<BuyerChatMessage>> = _buyerChatMessages.asStateFlow()
-
     private val _buyerChatLoading = MutableStateFlow(false)
     val buyerChatLoading: StateFlow<Boolean> = _buyerChatLoading.asStateFlow()
 
     private val _lastSaleReceipt = MutableStateFlow<String?>(null)
     val lastSaleReceipt: StateFlow<String?> = _lastSaleReceipt.asStateFlow()
 
-    private val subscriptionStore = LocalSubscriptionStore(appContext)
+    private val subscriptionStore = LocalSubscriptionStore(appContext, SeedData.BIZ_BUILDING)
     val subscriptionState: StateFlow<SubscriptionUiState> = subscriptionStore.subscriptionState
     val comingSoonFeatures: StateFlow<List<ComingSoonFeature>> = subscriptionStore.comingSoonFeatures
+
+    val planEntitlements: StateFlow<PlanEntitlements> = subscriptionState
+        .map { PlanEntitlements.forPlan(it.activePlan) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            PlanEntitlements.forPlan(SubscriptionPlanId.TRIAL)
+        )
 
     val deviceStampId: String = DeviceTelemetryHelper.getDeviceStampId(appContext)
 
@@ -273,6 +372,7 @@ class StockLensViewModel(
     init {
         viewModelScope.launch {
             repository.ensureSeededAndInitialized(ownerDisplayName, ownerEmail)
+            _lastSyncedAtMs.value = System.currentTimeMillis()
             refreshGpsStamp()
         }
         startCloudSyncListeners()
@@ -282,7 +382,9 @@ class StockLensViewModel(
                 .distinctUntilChanged()
                 .collect { (online, pending) ->
                     if (online && pending > 0) {
-                        runCatching { repository.syncPendingQueue() }
+                        val (bizId, brId) = activeWorkspace.value
+                        runCatching { repository.syncPendingQueue(bizId, brId) }
+                            .onSuccess { _lastSyncedAtMs.value = System.currentTimeMillis() }
                             .onFailure { Log.w(TAG, "Auto-sync deferred: ${it.message}") }
                     }
                 }
@@ -293,43 +395,65 @@ class StockLensViewModel(
         viewModelScope.launch {
             repository.observeRemotePermissions()
                 .catch { Log.w(TAG, "Permissions listener stopped: ${it.message}") }
-                .collect { repository.updateCachedPermissions(it) }
+                .collect { remotePerms ->
+                    repository.updateCachedPermissions(remotePerms)
+                    val bizId = _activeBusinessId.value
+                    if (bizId == SeedData.BIZ_BUILDING && !permissionsByBusiness.containsKey(bizId)) {
+                        permissionsByBusiness[bizId] = remotePerms
+                        _managerPermissions.value = remotePerms
+                    }
+                }
         }
         viewModelScope.launch {
-            _selectedTemplate
-                .flatMapLatest { repository.observeRemoteSkus(it.id) }
+            activeWorkspace
+                .flatMapLatest { (bizId, brId) ->
+                    repository.observeRemoteSkus(bizId, brId).map { Triple(bizId, brId, it) }
+                }
                 .catch { Log.w(TAG, "SKU sync listener warning: ${it.message}") }
-                .collect { repository.cacheRemoteSkus(it) }
+                .collect { (bizId, brId, items) ->
+                    repository.cacheRemoteSkus(bizId, brId, items)
+                    _lastSyncedAtMs.value = System.currentTimeMillis()
+                }
         }
         viewModelScope.launch {
-            _selectedTemplate
-                .flatMapLatest { repository.observeRemoteAudits(it.id) }
+            activeWorkspace
+                .flatMapLatest { (bizId, brId) ->
+                    repository.observeRemoteAudits(bizId, brId).map { Triple(bizId, brId, it) }
+                }
                 .catch { Log.w(TAG, "Audit sync listener warning: ${it.message}") }
-                .collect { repository.cacheRemoteAudits(it) }
+                .collect { (bizId, brId, items) -> repository.cacheRemoteAudits(bizId, brId, items) }
         }
         viewModelScope.launch {
-            _selectedTemplate
-                .flatMapLatest { repository.observeRemoteIntakes(it.id) }
+            activeWorkspace
+                .flatMapLatest { (bizId, brId) ->
+                    repository.observeRemoteIntakes(bizId, brId).map { Triple(bizId, brId, it) }
+                }
                 .catch { Log.w(TAG, "Intake sync listener warning: ${it.message}") }
-                .collect { repository.cacheRemoteIntakes(it) }
+                .collect { (bizId, brId, items) -> repository.cacheRemoteIntakes(bizId, brId, items) }
         }
         viewModelScope.launch {
-            _selectedTemplate
-                .flatMapLatest { repository.observeRemoteLedger(it.id) }
+            activeWorkspace
+                .flatMapLatest { (bizId, brId) ->
+                    repository.observeRemoteLedger(bizId, brId).map { Triple(bizId, brId, it) }
+                }
                 .catch { Log.w(TAG, "Ledger sync listener warning: ${it.message}") }
-                .collect { repository.cacheRemoteLedger(it) }
+                .collect { (bizId, brId, items) -> repository.cacheRemoteLedger(bizId, brId, items) }
         }
         viewModelScope.launch {
-            _selectedTemplate
-                .flatMapLatest { repository.observeRemoteCustomers(it.id) }
+            activeWorkspace
+                .flatMapLatest { (bizId, brId) ->
+                    repository.observeRemoteCustomers(bizId, brId).map { Triple(bizId, brId, it) }
+                }
                 .catch { Log.w(TAG, "Customer sync listener warning: ${it.message}") }
-                .collect { repository.cacheRemoteCustomers(it) }
+                .collect { (bizId, brId, items) -> repository.cacheRemoteCustomers(bizId, brId, items) }
         }
         viewModelScope.launch {
-            _selectedTemplate
-                .flatMapLatest { repository.observeRemoteCreditTxs(it.id) }
+            activeWorkspace
+                .flatMapLatest { (bizId, brId) ->
+                    repository.observeRemoteCreditTxs(bizId, brId).map { Triple(bizId, brId, it) }
+                }
                 .catch { Log.w(TAG, "Credit tx sync listener warning: ${it.message}") }
-                .collect { repository.cacheRemoteCreditTxs(it) }
+                .collect { (bizId, brId, items) -> repository.cacheRemoteCreditTxs(bizId, brId, items) }
         }
     }
 
@@ -348,13 +472,175 @@ class StockLensViewModel(
         _snackbarMessage.value = msg
     }
 
+    // Multi-business & branch switching (zero cross-tenant leakage)
+    fun selectWorkspace(businessId: String, branchId: String) {
+        val currentBiz = _activeBusinessId.value
+        val currentBr = _activeBranchId.value
+        if (currentBiz == businessId && currentBr == branchId) return
+
+        val biz = businesses.value.firstOrNull { it.id == businessId }
+        val targetBranch = allBranches.value.firstOrNull { it.id == branchId && it.businessId == businessId }
+            ?: allBranches.value.firstOrNull { it.businessId == businessId }
+        val resolvedBranchId = targetBranch?.id ?: branchId
+
+        // Save current workspace-scoped in-memory states before switching
+        val oldKey = workspaceKey(currentBiz, currentBr)
+        buyerConfigByWorkspace[oldKey] = _buyerShopConfig.value
+        buyerChatByWorkspace[oldKey] = _buyerChatMessages.value
+        ocrHistoryByWorkspace[oldKey] = _ocrEvidenceHistory.value
+        permissionsByBusiness[currentBiz] = _managerPermissions.value
+
+        // Switch identifiers
+        _activeBusinessId.value = businessId
+        _activeBranchId.value = resolvedBranchId
+
+        val tpl = biz?.let { IndustryTemplate.fromId(it.templateId) } ?: _selectedTemplate.value
+        _selectedTemplate.value = tpl
+
+        // Swap strictly partitioned per-business / per-branch stores
+        subscriptionStore.switchBusiness(businessId)
+        _hasOwnerPin.value = ownerPinManager.hasPin(currentUserId, businessId)
+        _managerPermissions.value = permissionsByBusiness[businessId] ?: ManagerPermissions(
+            updatedByName = ownerDisplayName.ifBlank { UserRole.OWNER.staffName }
+        )
+
+        val newKey = workspaceKey(businessId, resolvedBranchId)
+        _buyerShopConfig.value = buyerConfigByWorkspace[newKey] ?: BuyerShopConfig()
+        _buyerChatMessages.value = buyerChatByWorkspace[newKey] ?: emptyList()
+        _ocrEvidenceHistory.value = ocrHistoryByWorkspace[newKey] ?: emptyList()
+
+        // Clear transient AI/receipt states so nothing leaks across tenants
+        _auditAiState.value = AiOperationState.Idle
+        _waybillAiState.value = AiOperationState.Idle
+        _supplierAiEvalState.value = AiOperationState.Idle
+        _lastSaleReceipt.value = null
+
+        viewModelScope.launch {
+            refreshGpsStamp()
+            repository.updateActiveTemplateRemote(tpl.id, syncStatus.value.effectiveOnline)
+        }
+        val label = listOfNotNull(biz?.name, targetBranch?.name).joinToString(" • ")
+        if (label.isNotBlank()) {
+            _snackbarMessage.value = "Switched to $label"
+        }
+    }
+
+    fun selectTemplate(template: IndustryTemplate) {
+        val matchedBiz = businesses.value.firstOrNull { it.templateId == template.id }
+        if (matchedBiz != null) {
+            val matchedBranch = allBranches.value.firstOrNull {
+                it.businessId == matchedBiz.id && it.isPrimary
+            } ?: allBranches.value.firstOrNull { it.businessId == matchedBiz.id }
+            if (matchedBranch != null) {
+                selectWorkspace(matchedBiz.id, matchedBranch.id)
+                return
+            }
+        }
+        _selectedTemplate.value = template
+        _auditAiState.value = AiOperationState.Idle
+        _waybillAiState.value = AiOperationState.Idle
+        _supplierAiEvalState.value = AiOperationState.Idle
+        viewModelScope.launch {
+            refreshGpsStamp()
+            repository.updateActiveTemplateRemote(template.id, syncStatus.value.effectiveOnline)
+        }
+    }
+
+    fun createNewBusiness(
+        name: String,
+        verticalPack: VerticalPack,
+        branchName: String,
+        areaOrCity: String,
+        bulkUnit: String,
+        retailUnit: String,
+        unitsPerBulk: Int,
+        initialOwnerPin: String?
+    ): Result<Unit> {
+        val entitlements = planEntitlements.value
+        val currentBizCount = businesses.value.size
+        if (currentBizCount >= entitlements.maxBusinesses &&
+            subscriptionState.value.activePlan != SubscriptionPlanId.TRIAL
+        ) {
+            val msg = "Your ${subscriptionState.value.activePlan.displayName} allows ${entitlements.maxBusinesses} business(es). Upgrade in Plans."
+            _snackbarMessage.value = msg
+            return Result.failure(IllegalStateException(msg))
+        }
+        val cleanPin = initialOwnerPin?.trim().orEmpty()
+        if (cleanPin.isNotEmpty() && !ownerPinManager.isValidPinFormat(cleanPin)) {
+            return Result.failure(IllegalArgumentException("PIN must be 4 to 6 digits (or leave blank to set later)."))
+        }
+        viewModelScope.launch {
+            val (biz, branch) = repository.createBusinessWithPrimaryBranch(
+                name = name,
+                verticalPack = verticalPack,
+                branchName = branchName,
+                areaOrCity = areaOrCity,
+                bulkUnit = bulkUnit,
+                retailUnit = retailUnit,
+                unitsPerBulk = unitsPerBulk,
+                gpsCoordinates = _gpsStamp.value.first
+            )
+            if (cleanPin.isNotEmpty()) {
+                ownerPinManager.setPin(currentUserId, biz.id, cleanPin)
+            }
+            selectWorkspace(biz.id, branch.id)
+            _snackbarMessage.value = "Created ${biz.name} (${branch.name})"
+        }
+        return Result.success(Unit)
+    }
+
+    fun createNewBranch(
+        name: String,
+        areaOrCity: String
+    ): Result<Unit> {
+        val bizId = _activeBusinessId.value
+        val bizBranches = allBranches.value.count { it.businessId == bizId }
+        val entitlements = planEntitlements.value
+        if (bizBranches >= entitlements.maxBranchesPerBusiness &&
+            subscriptionState.value.activePlan != SubscriptionPlanId.TRIAL
+        ) {
+            val msg = "Your ${subscriptionState.value.activePlan.displayName} allows up to ${entitlements.maxBranchesPerBusiness} branch(es) per business."
+            _snackbarMessage.value = msg
+            return Result.failure(IllegalStateException(msg))
+        }
+        viewModelScope.launch {
+            val branch = repository.createBranch(
+                businessId = bizId,
+                name = name,
+                areaOrCity = areaOrCity,
+                gpsCoordinates = _gpsStamp.value.first
+            )
+            selectWorkspace(bizId, branch.id)
+            _snackbarMessage.value = "Branch created: ${branch.name}"
+        }
+        return Result.success(Unit)
+    }
+
+    fun addOcrEvidenceEntry(kind: String, summary: String) {
+        val clean = summary.trim().take(240)
+        if (clean.isBlank()) return
+        val entry = OcrEvidenceEntry(
+            id = "ev_${UUID.randomUUID().toString().take(8)}",
+            businessId = _activeBusinessId.value,
+            branchId = _activeBranchId.value,
+            kind = kind,
+            summary = clean,
+            timestampMs = System.currentTimeMillis()
+        )
+        val updated = (listOf(entry) + _ocrEvidenceHistory.value).take(25)
+        _ocrEvidenceHistory.value = updated
+        ocrHistoryByWorkspace[workspaceKey()] = updated
+    }
+
+    // Role & Scoped Owner PIN
     fun selectRole(role: UserRole) {
         val current = _userRole.value
         if (role == current) return
+        val bizId = _activeBusinessId.value
 
         if (role == UserRole.OWNER) {
-            if (!ownerPinManager.hasPin(currentUserId)) {
-                _snackbarMessage.value = "No Owner PIN configured. Sign out and sign in with Google as Owner."
+            if (!ownerPinManager.hasPin(currentUserId, bizId)) {
+                _snackbarMessage.value = "No Owner PIN configured for this business. Sign out and sign in with Google as Owner."
                 return
             }
             _ownerPinDialog.value = OwnerPinDialogState(
@@ -364,8 +650,7 @@ class StockLensViewModel(
             return
         }
 
-        // Switching from OWNER into Manager or Attendant mode on a potentially shared counter device
-        if (current == UserRole.OWNER && !ownerPinManager.hasPin(currentUserId)) {
+        if (current == UserRole.OWNER && !ownerPinManager.hasPin(currentUserId, bizId)) {
             _ownerPinDialog.value = OwnerPinDialogState(
                 mode = OwnerPinDialogMode.CREATE_BEFORE_STAFF_LOCK,
                 pendingTargetRole = role
@@ -393,6 +678,7 @@ class StockLensViewModel(
         val dialog = _ownerPinDialog.value ?: return
         val cleanPin = pin.trim()
         val cleanConfirm = confirmPin.trim()
+        val bizId = _activeBusinessId.value
 
         when (dialog.mode) {
             OwnerPinDialogMode.CREATE_BEFORE_STAFF_LOCK,
@@ -409,7 +695,7 @@ class StockLensViewModel(
                     )
                     return
                 }
-                ownerPinManager.setPin(currentUserId, cleanPin)
+                ownerPinManager.setPin(currentUserId, bizId, cleanPin)
                 _hasOwnerPin.value = true
                 _ownerPinDialog.value = null
                 val targetRole = dialog.pendingTargetRole
@@ -417,11 +703,11 @@ class StockLensViewModel(
                     _userRole.value = targetRole
                     _snackbarMessage.value = "Owner PIN set • Switched to ${targetRole.label} View"
                 } else {
-                    _snackbarMessage.value = "Owner PIN saved."
+                    _snackbarMessage.value = "Owner PIN saved for active business."
                 }
             }
             OwnerPinDialogMode.UNLOCK_OWNER -> {
-                when (val result = ownerPinManager.verifyPin(currentUserId, cleanPin)) {
+                when (val result = ownerPinManager.verifyPin(currentUserId, bizId, cleanPin)) {
                     OwnerPinManager.VerifyResult.Success -> {
                         _userRole.value = UserRole.OWNER
                         _ownerPinDialog.value = null
@@ -439,7 +725,7 @@ class StockLensViewModel(
                     }
                     OwnerPinManager.VerifyResult.NotConfigured -> {
                         _ownerPinDialog.value = dialog.copy(
-                            errorMessage = "No Owner PIN found. Sign out and re-authenticate with Google."
+                            errorMessage = "No Owner PIN found for this business."
                         )
                     }
                 }
@@ -452,6 +738,9 @@ class StockLensViewModel(
             _snackbarMessage.value = "Only Owner View can change Manager access."
             return
         }
+        val bizId = _activeBusinessId.value
+        permissionsByBusiness[bizId] = permissions
+        _managerPermissions.value = permissions
         viewModelScope.launch {
             val res = repository.saveManagerPermissions(permissions, syncStatus.value.effectiveOnline)
             res.onSuccess {
@@ -459,17 +748,6 @@ class StockLensViewModel(
             }.onFailure { err ->
                 _snackbarMessage.value = err.message ?: "Saved locally; cloud sync pending."
             }
-        }
-    }
-
-    fun selectTemplate(template: IndustryTemplate) {
-        _selectedTemplate.value = template
-        _auditAiState.value = AiOperationState.Idle
-        _waybillAiState.value = AiOperationState.Idle
-        _supplierAiEvalState.value = AiOperationState.Idle
-        viewModelScope.launch {
-            refreshGpsStamp()
-            repository.updateActiveTemplateRemote(template.id, syncStatus.value.effectiveOnline)
         }
     }
 
@@ -488,9 +766,13 @@ class StockLensViewModel(
             _snackbarMessage.value = "Still offline — pending entries are safe on device."
             return
         }
+        val (bizId, brId) = activeWorkspace.value
         viewModelScope.launch {
-            runCatching { repository.syncPendingQueue() }
-                .onSuccess { _snackbarMessage.value = "All local entries synced to cloud." }
+            runCatching { repository.syncPendingQueue(bizId, brId) }
+                .onSuccess {
+                    _lastSyncedAtMs.value = System.currentTimeMillis()
+                    _snackbarMessage.value = "All local entries synced to cloud."
+                }
                 .onFailure { _snackbarMessage.value = it.message ?: "Sync failed; will retry automatically." }
         }
     }
@@ -503,9 +785,18 @@ class StockLensViewModel(
         viewModelScope.launch {
             repository.resetDemoData(syncStatus.value.effectiveOnline)
             subscriptionStore.resetToDefaults()
+            buyerConfigByWorkspace.clear()
+            buyerChatByWorkspace.clear()
+            ocrHistoryByWorkspace.clear()
+            permissionsByBusiness.clear()
+            _activeBusinessId.value = SeedData.BIZ_BUILDING
+            _activeBranchId.value = SeedData.BR_ORILE
+            _selectedTemplate.value = IndustryTemplate.BUILDING_MATERIALS
+            subscriptionStore.switchBusiness(SeedData.BIZ_BUILDING)
             _auditAiState.value = AiOperationState.Idle
             _waybillAiState.value = AiOperationState.Idle
             _supplierAiEvalState.value = AiOperationState.Idle
+            _lastSyncedAtMs.value = System.currentTimeMillis()
             _snackbarMessage.value = "Store demo data restored."
         }
     }
@@ -548,8 +839,11 @@ class StockLensViewModel(
         }
         val safeQty = quantityAdded.coerceAtLeast(1)
         val safeCost = unitCostNaira.coerceAtLeast(1.0)
+        val (bizId, brId) = activeWorkspace.value
         viewModelScope.launch {
             val res = repository.submitIntake(
+                businessId = bizId,
+                branchId = brId,
                 templateId = _selectedTemplate.value.id,
                 supplierName = supplierName.ifBlank { "Direct Depot Delivery" },
                 waybillNumber = "RCV-${(System.currentTimeMillis() % 100000)}",
@@ -574,6 +868,7 @@ class StockLensViewModel(
                 isOnline = syncStatus.value.effectiveOnline
             )
             res.onSuccess {
+                _lastSyncedAtMs.value = if (it.synced) System.currentTimeMillis() else _lastSyncedAtMs.value
                 _snackbarMessage.value = "Received +$safeQty ${sku.retailUnitName}(s) of ${sku.name}."
             }.onFailure { err ->
                 _snackbarMessage.value = err.message ?: "Failed to record stock receipt."
@@ -583,7 +878,7 @@ class StockLensViewModel(
 
     fun refreshGpsStamp() {
         viewModelScope.launch {
-            val fallback = _selectedTemplate.value.defaultGps
+            val fallback = activeBranch.value?.gpsCoordinates ?: _selectedTemplate.value.defaultGps
             _gpsStamp.value = DeviceTelemetryHelper.fetchGpsCoordinatesOrFallback(appContext, fallback)
         }
     }
@@ -596,7 +891,7 @@ class StockLensViewModel(
             return
         }
         val scaled = BitmapHelper.scaleBitmap(bitmap, 1280)
-        val template = _selectedTemplate.value
+        val pack = activeVerticalPack.value
         val skuNames = skus.value.map { "${it.name} (${it.retailUnitName})" }
 
         viewModelScope.launch {
@@ -604,7 +899,7 @@ class StockLensViewModel(
             try {
                 val (result, modelUsed) = aiService.analyzeStockStack(
                     bitmap = scaled,
-                    industryName = template.displayName,
+                    industryName = pack.displayName,
                     knownSkuNames = skuNames
                 )
                 _auditAiState.value = AiOperationState.Success(result, modelUsed)
@@ -632,7 +927,9 @@ class StockLensViewModel(
         confidenceScore: Int,
         lightingFlag: Boolean,
         imageBitmap: Bitmap?,
-        fallbackDrawableKey: String?
+        fallbackDrawableKey: String?,
+        varianceReason: String = "",
+        voiceNoteOrEvidence: String = ""
     ) {
         val role = _userRole.value
         val allowed = role == UserRole.OWNER ||
@@ -642,12 +939,15 @@ class StockLensViewModel(
             _snackbarMessage.value = "Camera stock audits are restricted by the Store Owner."
             return
         }
+        val (bizId, brId) = activeWorkspace.value
         viewModelScope.launch {
             val savedPath = imageBitmap?.let {
                 BitmapHelper.saveAuditBitmap(appContext, BitmapHelper.scaleBitmap(it, 800), "audit")
             }
             val imageRef = savedPath ?: fallbackDrawableKey ?: "drawable:img_sample_cement_stack"
             val result = repository.submitAudit(
+                businessId = bizId,
+                branchId = brId,
                 templateId = _selectedTemplate.value.id,
                 skuId = skuId,
                 aiDetectedCount = aiDetectedCount,
@@ -656,6 +956,8 @@ class StockLensViewModel(
                 confidenceScore = confidenceScore,
                 lightingFlag = lightingFlag,
                 imageUriOrDrawable = imageRef,
+                varianceReason = varianceReason,
+                voiceNoteOrEvidence = voiceNoteOrEvidence,
                 role = _userRole.value,
                 staffDisplayName = effectiveStaffName,
                 gpsCoordinates = _gpsStamp.value.first,
@@ -663,10 +965,14 @@ class StockLensViewModel(
                 isOnline = syncStatus.value.effectiveOnline
             )
             result.onSuccess { audit ->
+                if (voiceNoteOrEvidence.isNotBlank()) {
+                    addOcrEvidenceEntry("VOICE_NOTE", "${audit.skuName}: $voiceNoteOrEvidence")
+                }
+                if (audit.synced) _lastSyncedAtMs.value = System.currentTimeMillis()
                 val varText = when {
-                    audit.varianceUnits == 0 -> "Exact match (0 variance)"
-                    audit.varianceUnits > 0 -> "+${audit.varianceUnits} surplus logged"
-                    else -> "${audit.varianceUnits} shortage flagged"
+                    audit.varianceUnits == 0 -> "Exact match (${audit.auditChainStatus})"
+                    audit.varianceUnits > 0 -> "+${audit.varianceUnits} surplus (${audit.auditChainStatus})"
+                    else -> "${audit.varianceUnits} shortage (${audit.auditChainStatus})"
                 }
                 _snackbarMessage.value = "Audit saved: $varText"
                 _auditAiState.value = AiOperationState.Idle
@@ -684,14 +990,18 @@ class StockLensViewModel(
             return
         }
         val scaled = BitmapHelper.scaleBitmap(bitmap, 1280)
-        val template = _selectedTemplate.value
+        val pack = activeVerticalPack.value
 
         viewModelScope.launch {
             _waybillAiState.value = AiOperationState.Loading
             try {
                 val (result, modelUsed) = aiService.analyzeWaybillOrLabel(
                     bitmap = scaled,
-                    industryName = template.displayName
+                    industryName = pack.displayName
+                )
+                addOcrEvidenceEntry(
+                    kind = "WAYBILL_OCR",
+                    summary = "${result.supplierName} • ${result.waybillNumber} (${result.quantity} ${result.unitType})"
                 )
                 _waybillAiState.value = AiOperationState.Success(result, modelUsed)
             } catch (e: TimeoutCancellationException) {
@@ -732,13 +1042,17 @@ class StockLensViewModel(
     ) {
         val role = _userRole.value
         val allowed = role == UserRole.OWNER ||
+            role == UserRole.ATTENDANT ||
             (role == UserRole.MANAGER && managerPermissions.value.allowIntakeOcr)
         if (!allowed) {
             _snackbarMessage.value = "Waybill intake is restricted by the Store Owner."
             return
         }
+        val (bizId, brId) = activeWorkspace.value
         viewModelScope.launch {
             val result = repository.submitIntake(
+                businessId = bizId,
+                branchId = brId,
                 templateId = _selectedTemplate.value.id,
                 supplierName = supplierName,
                 waybillNumber = waybillNumber,
@@ -749,7 +1063,7 @@ class StockLensViewModel(
                 deliveredOnTime = deliveredOnTime,
                 deliveryHours = deliveryHours,
                 invoiceMatched = invoiceMatched,
-                unitCostNaira = unitCostNaira,
+                unitCostNaira = if (role == UserRole.ATTENDANT) 0.0 else unitCostNaira,
                 batchNumber = batchNumber,
                 expiryDateIso = expiryDateIso,
                 nafdacNumber = nafdacNumber,
@@ -757,14 +1071,15 @@ class StockLensViewModel(
                 complianceStatus = complianceStatus,
                 complianceNotes = complianceNotes,
                 nearExpiryFlag = nearExpiryFlag,
-                applyRecommendedSellPrice = applyRecommendedSellPrice,
-                role = _userRole.value,
+                applyRecommendedSellPrice = if (role == UserRole.ATTENDANT) false else applyRecommendedSellPrice,
+                role = role,
                 staffDisplayName = effectiveStaffName,
                 isOnline = syncStatus.value.effectiveOnline
             )
             result.onSuccess { rec ->
+                if (rec.synced) _lastSyncedAtMs.value = System.currentTimeMillis()
                 _snackbarMessage.value = if (complianceStatus == ComplianceStatus.CLEARED) {
-                    "Intake cleared: +${rec.quantityAdded} units added."
+                    "Intake logged: +${rec.quantityAdded} units added."
                 } else {
                     "Batch quarantined for Owner review."
                 }
@@ -885,8 +1200,9 @@ class StockLensViewModel(
             _snackbarMessage.value = "Owner permission required to adjust counter prices."
             return
         }
+        val (bizId, brId) = activeWorkspace.value
         viewModelScope.launch {
-            repository.updateSkuSellingPrice(skuId, newSellPrice, syncStatus.value.effectiveOnline)
+            repository.updateSkuSellingPrice(bizId, brId, skuId, newSellPrice, syncStatus.value.effectiveOnline)
             _snackbarMessage.value = "Selling price updated to ${NairaFormatter.format(newSellPrice)}."
         }
     }
@@ -907,15 +1223,19 @@ class StockLensViewModel(
             return
         }
         if (paymentMethod == PaymentMethod.ON_CREDIT) {
-            val canCredit = role == UserRole.OWNER || (role == UserRole.MANAGER && perms.viewCreditLedger)
+            val canCredit = role == UserRole.OWNER || role == UserRole.ATTENDANT ||
+                (role == UserRole.MANAGER && perms.viewCreditLedger)
             if (!canCredit) {
                 _snackbarMessage.value = "Credit sales require Owner or Credit Ledger permission."
                 return
             }
         }
+        val (bizId, brId) = activeWorkspace.value
         viewModelScope.launch {
             val skuSnapshot = skus.value.firstOrNull { it.id == skuId }
             val result = repository.submitSale(
+                businessId = bizId,
+                branchId = brId,
                 templateId = _selectedTemplate.value.id,
                 skuId = skuId,
                 inputQuantity = inputQuantity,
@@ -927,8 +1247,9 @@ class StockLensViewModel(
                 isOnline = syncStatus.value.effectiveOnline
             )
             result.onSuccess { ledger ->
+                if (ledger.synced) _lastSyncedAtMs.value = System.currentTimeMillis()
                 if (skuSnapshot != null && paymentMethod != PaymentMethod.DAMAGE_WRITEOFF) {
-                    val retailUnits = kotlin.math.abs(ledger.deltaUnits)
+                    val retailUnits = abs(ledger.deltaUnits)
                     val unitLabel = if (useBulkUnit) skuSnapshot.bulkUnitName else skuSnapshot.retailUnitName
                     val total = retailUnits * skuSnapshot.sellingPriceNaira
                     _lastSaleReceipt.value = buildWhatsAppSaleReceipt(
@@ -957,8 +1278,11 @@ class StockLensViewModel(
             _snackbarMessage.value = "Credit ledger permissions required to record repayments."
             return
         }
+        val (bizId, brId) = activeWorkspace.value
         viewModelScope.launch {
             val result = repository.recordCreditRepayment(
+                businessId = bizId,
+                branchId = brId,
                 templateId = _selectedTemplate.value.id,
                 customerId = customerId,
                 amountNaira = amountNaira,
@@ -1008,18 +1332,23 @@ class StockLensViewModel(
         }
     }
 
+    private fun workspaceDisplayLabel(): String {
+        val bizName = activeBusiness.value?.name ?: _selectedTemplate.value.depotName
+        val brName = activeBranch.value?.name
+        return if (!brName.isNullOrBlank()) "$bizName — $brName" else bizName
+    }
+
     private fun createVoiceBridge(): VoiceSystemBridge = object : VoiceSystemBridge {
         private val isOwnerOrFinancials: Boolean
             get() = _userRole.value == UserRole.OWNER ||
                 (_userRole.value == UserRole.MANAGER && managerPermissions.value.viewFinancialValues)
 
         override fun getStoreSummary(): String {
-            val tpl = _selectedTemplate.value
             val metrics = dashboardMetrics.value
             val skuList = skus.value
             val totalUnits = skuList.sumOf { it.currentBookStock }
             return buildString {
-                append("Store: ${tpl.depotName} (${tpl.displayName}). ")
+                append("Workspace: ${workspaceDisplayLabel()} (${activeVerticalPack.value.displayName}). ")
                 append("Active SKUs: ${skuList.size}, Total units: $totalUnits. ")
                 if (isOwnerOrFinancials) {
                     append("Total physical stock value: ${NairaFormatter.format(metrics.totalStockValueNaira)}. ")
@@ -1060,12 +1389,10 @@ class StockLensViewModel(
 
         override fun lookupSku(query: String): String {
             val q = query.trim().lowercase()
-            if (q.isBlank()) {
-                return "Please specify a product name or SKU code to look up."
-            }
+            if (q.isBlank()) return "Please specify a product name or SKU code to look up."
             val match = skus.value.firstOrNull {
                 it.name.lowercase().contains(q) || it.skuCode.lowercase().contains(q)
-            } ?: return "No product found matching '$query' in ${_selectedTemplate.value.shortName}."
+            } ?: return "No product found matching '$query' in ${workspaceDisplayLabel()}."
 
             return buildString {
                 append("${match.name}: ${match.currentBookStock} ${match.retailUnitName}s on book, ")
@@ -1081,9 +1408,7 @@ class StockLensViewModel(
         override fun listCreditDebtors(): String {
             val allowed = _userRole.value == UserRole.OWNER ||
                 (_userRole.value == UserRole.MANAGER && managerPermissions.value.viewCreditLedger)
-            if (!allowed) {
-                return "Credit ledger viewing is restricted for your role."
-            }
+            if (!allowed) return "Credit ledger viewing is restricted for your role."
             val list = creditCustomers.value.filter { it.outstandingBalanceNaira > 0 }
             if (list.isEmpty()) return "No outstanding customer credit balances."
             val total = list.sumOf { it.outstandingBalanceNaira }
@@ -1098,16 +1423,10 @@ class StockLensViewModel(
             val allowed = _userRole.value == UserRole.OWNER ||
                 _userRole.value == UserRole.ATTENDANT ||
                 (_userRole.value == UserRole.MANAGER && managerPermissions.value.allowCounterSales)
-            if (!allowed) {
-                return "Counter sales recording is restricted by the Store Owner."
-            }
+            if (!allowed) return "Counter sales recording is restricted by the Store Owner."
             val q = skuName.trim().lowercase()
-            if (q.isBlank()) {
-                return "Please specify which product to record."
-            }
-            if (quantity !in 1..100_000) {
-                return "Specify a valid quantity between 1 and 100,000."
-            }
+            if (q.isBlank()) return "Please specify which product to record."
+            if (quantity !in 1..100_000) return "Specify a valid quantity between 1 and 100,000."
             val sku = skus.value.firstOrNull { it.name.lowercase().contains(q) }
                 ?: return "Could not find product '$skuName' to record sale."
             if (quantity > sku.currentBookStock) {
@@ -1132,14 +1451,10 @@ class StockLensViewModel(
         override fun updateSkuPrice(skuName: String, newPriceNaira: Double): String {
             val allowed = _userRole.value == UserRole.OWNER ||
                 (_userRole.value == UserRole.MANAGER && managerPermissions.value.allowPriceUpdates)
-            if (!allowed) {
-                return "Price updates are restricted to the Store Owner."
-            }
+            if (!allowed) return "Price updates are restricted to the Store Owner."
             if (!newPriceNaira.isFinite() || newPriceNaira <= 0.0) return "Provide a positive Naira price."
             val q = skuName.trim().lowercase()
-            if (q.isBlank()) {
-                return "Please specify which product price to update."
-            }
+            if (q.isBlank()) return "Please specify which product price to update."
             val sku = skus.value.firstOrNull { it.name.lowercase().contains(q) }
                 ?: return "Could not find product '$skuName'."
             updateCounterPrice(sku.id, newPriceNaira)
@@ -1152,13 +1467,13 @@ class StockLensViewModel(
             }
             val target = IndustryTemplate.fromId(templateId)
             selectTemplate(target)
-            return "Switched active depot view to ${target.displayName} (${target.depotName})."
+            return "Switched active workspace to ${workspaceDisplayLabel()}."
         }
 
         override fun getSupplierReliability(): String {
             val list = supplierReliabilities.value
             if (list.isEmpty()) {
-                return "No supplier deliveries logged yet for ${_selectedTemplate.value.depotName}."
+                return "No supplier deliveries logged yet for ${workspaceDisplayLabel()}."
             }
             return list.joinToString("; ") { s ->
                 "${s.supplierName}: overall score ${s.overallScore}/100 (${s.tier.label}), " +
@@ -1169,14 +1484,15 @@ class StockLensViewModel(
     }
 
     fun buildWhatsAppExecutiveSummary(): String {
-        val template = _selectedTemplate.value
+        val label = workspaceDisplayLabel()
         val metrics = dashboardMetrics.value
         val skuList = skus.value
         return buildString {
-            appendLine("*STOCKLENS DAILY DEPOT BRIEF*")
-            appendLine("Depot: ${template.depotName} (${template.shortName})")
+            appendLine("*STOCKLENS DAILY BRIEF*")
+            appendLine("Workspace: $label")
             appendLine("Stock Value: ${NairaFormatter.format(metrics.totalStockValueNaira)}")
             appendLine("Today Sales + Credit In: ${NairaFormatter.format(metrics.todaySalesAndCollectionsNaira)}")
+            appendLine("Variance Rate: ${"%.1f".format(metrics.varianceRatePercent)}%")
             appendLine()
             if (metrics.varianceSkus.isNotEmpty()) {
                 appendLine("*STOCK VARIANCES (${metrics.activeVarianceCount}):*")
@@ -1197,7 +1513,7 @@ class StockLensViewModel(
             }
             val totalReceivables = creditCustomers.value.sumOf { it.outstandingBalanceNaira }
             if (totalReceivables > 0) {
-                appendLine("*TRADE CREDIT OUTSTANDING:* ${NairaFormatter.format(totalReceivables)}")
+                appendLine("*TRADE CREDIT OUTSTANDING:* ${NairaFormatter.format(totalReceivables)} (${metrics.overdueCreditCount} overdue)")
             }
             if (metrics.lowStockSkus.isEmpty() && metrics.varianceSkus.isEmpty()) {
                 appendLine("All ${skuList.size} tracked SKUs reconciled with zero variances.")
@@ -1211,7 +1527,7 @@ class StockLensViewModel(
         return buildString {
             appendLine("Good day ${customer.customerName},")
             appendLine()
-            appendLine("Friendly reminder from *${_selectedTemplate.value.depotName}* regarding your trade account (${customer.businessOrSiteName}):")
+            appendLine("Friendly reminder from *${workspaceDisplayLabel()}* regarding your trade account (${customer.businessOrSiteName}):")
             appendLine("• Last supply: ${customer.lastPurchaseSummary}")
             appendLine("• Outstanding Balance: *${NairaFormatter.format(customer.outstandingBalanceNaira)}*")
             appendLine("• Invoice Aging: $aging days")
@@ -1226,11 +1542,10 @@ class StockLensViewModel(
         creditSalesNaira: Double,
         endOfDayPhotoVerified: Boolean
     ): String {
-        val tpl = _selectedTemplate.value
         val metrics = dashboardMetrics.value
         return buildString {
             appendLine("*STOCKLENS SHIFT HANDOVER*")
-            appendLine("Depot: ${tpl.depotName}")
+            appendLine("Workspace: ${workspaceDisplayLabel()}")
             appendLine("Closed by: $effectiveStaffName (${_userRole.value.label})")
             appendLine()
             appendLine("• Cash Sales: ${NairaFormatter.format(cashSalesNaira)}")
@@ -1243,10 +1558,10 @@ class StockLensViewModel(
     }
 
     fun buildWhatsAppRestockOrder(itemsToOrder: List<SkuEntity>): String {
-        val tpl = _selectedTemplate.value
+        val label = workspaceDisplayLabel()
         return buildString {
-            appendLine("*RESTOCK PURCHASE ORDER — ${tpl.depotName}*")
-            appendLine("Category: ${tpl.displayName}")
+            appendLine("*RESTOCK PURCHASE ORDER — $label*")
+            appendLine("Category: ${activeVerticalPack.value.displayName}")
             appendLine()
             itemsToOrder.forEach { sku ->
                 val qty = ((sku.reorderPoint * 2) - sku.currentBookStock).coerceAtLeast(sku.unitsPerBulk)
@@ -1263,15 +1578,15 @@ class StockLensViewModel(
         totalAmount: Double,
         paymentMethod: PaymentMethod
     ): String {
-        val tpl = _selectedTemplate.value
+        val label = workspaceDisplayLabel()
         return buildString {
-            appendLine("*RECEIPT — ${tpl.depotName}*")
+            appendLine("*RECEIPT — $label*")
             appendLine("Item: $skuName")
             appendLine("Qty: $qtyLabel")
             appendLine("Payment: ${paymentMethod.label}")
             appendLine("Total: *${NairaFormatter.format(totalAmount)}*")
             appendLine("Served by: $effectiveStaffName")
-            appendLine("Thank you for buying from ${tpl.depotName}!")
+            appendLine("Thank you for buying from $label!")
         }
     }
 
@@ -1280,7 +1595,7 @@ class StockLensViewModel(
         language: CaptionLanguage,
         staffRole: UserRole
     ): String {
-        val tpl = _selectedTemplate.value
+        val label = workspaceDisplayLabel()
         val link = buildStorefrontLink(sku?.id, staffRole)
         val buffer = _buyerShopConfig.value.safetyStockBuffer
         return if (sku != null) {
@@ -1288,9 +1603,9 @@ class StockLensViewModel(
             val priceText = NairaFormatter.format(sku.sellingPriceNaira)
             if (language == CaptionLanguage.ENGLISH) {
                 buildString {
-                    appendLine("Verified In-Stock Today at ${tpl.depotName}")
+                    appendLine("Verified In-Stock Today at $label")
                     appendLine()
-                    appendLine("${sku.name}")
+                    appendLine(sku.name)
                     appendLine("Price: $priceText per ${sku.retailUnitName} (1 ${sku.bulkUnitName} = ${sku.unitsPerBulk} ${sku.retailUnitName}s)")
                     appendLine("Ready for dispatch: $available ${sku.retailUnitName}s physically verified on floor.")
                     appendLine()
@@ -1298,7 +1613,7 @@ class StockLensViewModel(
                 }
             } else {
                 buildString {
-                    appendLine("Original stock don land! Verified today for ${tpl.depotName}")
+                    appendLine("Original stock don land! Verified today for $label")
                     appendLine()
                     appendLine("${sku.name} — $priceText per ${sku.retailUnitName}.")
                     appendLine("$available ${sku.retailUnitName}s dey ground sharp-sharp for pickup or waybill.")
@@ -1310,16 +1625,17 @@ class StockLensViewModel(
         } else {
             val inStockCount = skus.value.count { (it.currentBookStock - buffer) > 0 }
             if (language == CaptionLanguage.ENGLISH) {
-                "Shop verified physical stock at ${tpl.depotName} ($inStockCount items ready today). Check live Naira prices & reserve directly: $link"
+                "Shop verified physical stock at $label ($inStockCount items ready today). Check live Naira prices & reserve directly: $link"
             } else {
-                "Come buy verified market for ${tpl.depotName}! $inStockCount items dey ground today with correct Naira price. Check live stock here: $link"
+                "Come buy verified market for $label! $inStockCount items dey ground today with correct Naira price. Check live stock here: $link"
             }
         }
     }
 
     fun buildStorefrontLink(skuId: String?, staffRole: UserRole): String {
-        val tplId = _selectedTemplate.value.id
-        val base = "https://stocklens.shop/$tplId"
+        val bizSlug = _activeBusinessId.value
+        val brSlug = _activeBranchId.value
+        val base = "https://stocklens.shop/$bizSlug/$brSlug"
         return if (skuId != null) {
             "$base/$skuId?ref=${staffRole.refSlug}"
         } else {
@@ -1327,14 +1643,20 @@ class StockLensViewModel(
         }
     }
 
-    // Store Configurator & AI Shopping Agent Controls (Owner Only for changes)
+    // Store Configurator & AI Shopping Agent Controls (Owner Only for changes, scoped by workspace)
+    private fun updateBuyerShopConfig(transform: (BuyerShopConfig) -> BuyerShopConfig) {
+        val next = transform(_buyerShopConfig.value)
+        _buyerShopConfig.value = next
+        buyerConfigByWorkspace[workspaceKey()] = next
+    }
+
     fun toggleAiShopAgent(enabled: Boolean) {
         if (_userRole.value != UserRole.OWNER) {
-            _snackbarMessage.value = "Only Oga Emeka (Owner) can enable or pause the AI Shopping Agent."
+            _snackbarMessage.value = "Only Store Owner can enable or pause the AI Shopping Agent."
             return
         }
-        _buyerShopConfig.value = _buyerShopConfig.value.copy(aiAgentEnabled = enabled)
-        _snackbarMessage.value = if (enabled) "AI Shopping Agent activated for Buyer Shop." else "AI Shopping Agent paused."
+        updateBuyerShopConfig { it.copy(aiAgentEnabled = enabled) }
+        _snackbarMessage.value = if (enabled) "AI Shopping Agent activated for this branch." else "AI Shopping Agent paused."
     }
 
     fun adjustSafetyStockBuffer(delta: Int) {
@@ -1342,18 +1664,17 @@ class StockLensViewModel(
             _snackbarMessage.value = "Only Store Owner can change safety stock buffers."
             return
         }
-        val next = (_buyerShopConfig.value.safetyStockBuffer + delta).coerceIn(0, 50)
-        _buyerShopConfig.value = _buyerShopConfig.value.copy(safetyStockBuffer = next)
+        updateBuyerShopConfig { it.copy(safetyStockBuffer = (it.safetyStockBuffer + delta).coerceIn(0, 50)) }
     }
 
     fun togglePriceFloorLock(locked: Boolean) {
         if (_userRole.value != UserRole.OWNER) return
-        _buyerShopConfig.value = _buyerShopConfig.value.copy(priceFloorLocked = locked)
+        updateBuyerShopConfig { it.copy(priceFloorLocked = locked) }
     }
 
     fun toggleCreditEscalation(escalate: Boolean) {
         if (_userRole.value != UserRole.OWNER) return
-        _buyerShopConfig.value = _buyerShopConfig.value.copy(escalateCreditAndDiscount = escalate)
+        updateBuyerShopConfig { it.copy(escalateCreditAndDiscount = escalate) }
     }
 
     fun toggleDepartment(dept: StoreDepartment) {
@@ -1367,7 +1688,7 @@ class StockLensViewModel(
         } else {
             current.add(dept)
         }
-        _buyerShopConfig.value = _buyerShopConfig.value.copy(enabledDepartments = current)
+        updateBuyerShopConfig { it.copy(enabledDepartments = current) }
     }
 
     fun saveCustomSku(
@@ -1395,6 +1716,7 @@ class StockLensViewModel(
         }
         val safeBulkUnits = unitsPerBulk.coerceAtLeast(1)
         val tpl = _selectedTemplate.value
+        val (bizId, brId) = activeWorkspace.value
         val isNew = existingSku == null
         val target = existingSku?.copy(
             name = cleanName,
@@ -1408,7 +1730,7 @@ class StockLensViewModel(
             reorderPoint = reorderPoint.coerceAtLeast(1),
             countingMode = countingMode.label
         ) ?: SkuEntity(
-            id = "sku_${java.util.UUID.randomUUID().toString().take(8)}",
+            id = "sku_${UUID.randomUUID().toString().take(8)}",
             templateId = tpl.id,
             name = cleanName,
             skuCode = "SL-${cleanName.take(3).uppercase()}-${(100..999).random()}",
@@ -1426,14 +1748,17 @@ class StockLensViewModel(
             marginPercentFloor = marginPercentFloor.coerceIn(1.0, 80.0),
             regulatoryCode = "CUSTOM-SKU",
             expiryDateIso = null,
-            sampleDrawableKey = "drawable:img_sample_cement_stack",
-            countingMode = countingMode.label
+            sampleDrawableKey = activeVerticalPack.value.sampleLabels.firstOrNull()?.second
+                ?: "drawable:img_sample_cement_stack",
+            countingMode = countingMode.label,
+            businessId = bizId,
+            branchId = brId
         )
 
         viewModelScope.launch {
             repository.upsertCustomSku(target, isNew, syncStatus.value.effectiveOnline)
             _snackbarMessage.value = if (isNew) {
-                "Added $cleanName (${department.label}) to store."
+                "Added $cleanName (${department.label}) to ${activeBranch.value?.name ?: "branch"}."
             } else {
                 "Updated $cleanName settings."
             }
@@ -1441,15 +1766,15 @@ class StockLensViewModel(
     }
 
     fun initBuyerShopPreview(initialSkuId: String?) {
-        val tpl = _selectedTemplate.value
+        val label = workspaceDisplayLabel()
         val focusSku = initialSkuId?.let { id -> skus.value.firstOrNull { it.id == id } }
         val welcomeText = if (focusSku != null) {
             val sellable = (focusSku.currentBookStock - _buyerShopConfig.value.safetyStockBuffer).coerceAtLeast(0)
-            "Welcome to ${tpl.depotName}. ${focusSku.name} is verified in stock at ${NairaFormatter.format(focusSku.sellingPriceNaira)} per ${focusSku.retailUnitName} ($sellable ready for dispatch). How many would you like?"
+            "Welcome to $label. ${focusSku.name} is verified in stock at ${NairaFormatter.format(focusSku.sellingPriceNaira)} per ${focusSku.retailUnitName} ($sellable ready for dispatch). How many would you like?"
         } else {
-            "Welcome to ${tpl.depotName}. Ask me for live Naira prices, availability, or reserve items for pickup or delivery."
+            "Welcome to $label. Ask me for live Naira prices, availability, or reserve items for pickup or delivery."
         }
-        _buyerChatMessages.value = listOf(
+        val initial = listOf(
             BuyerChatMessage(
                 id = System.currentTimeMillis(),
                 isBuyer = false,
@@ -1458,39 +1783,49 @@ class StockLensViewModel(
                 suggestedQty = if (focusSku != null) 2 else 0
             )
         )
+        _buyerChatMessages.value = initial
+        buyerChatByWorkspace[workspaceKey()] = initial
     }
 
     fun sendBuyerChatMessage(text: String) {
         val clean = text.trim()
         if (clean.isBlank()) return
         val cfg = _buyerShopConfig.value
+        val key = workspaceKey()
         val userMsg = BuyerChatMessage(id = System.currentTimeMillis(), isBuyer = true, text = clean)
-        _buyerChatMessages.value = _buyerChatMessages.value + userMsg
+        val afterUser = _buyerChatMessages.value + userMsg
+        _buyerChatMessages.value = afterUser
+        buyerChatByWorkspace[key] = afterUser
 
         if (!cfg.aiAgentEnabled) {
-            _buyerChatMessages.value = _buyerChatMessages.value + BuyerChatMessage(
+            val reply = _buyerChatMessages.value + BuyerChatMessage(
                 id = System.currentTimeMillis() + 1,
                 isBuyer = false,
                 text = "AI Shopping Agent is currently paused by the Store Owner. Please call the depot counter or tap Reserve on any listed item."
             )
+            _buyerChatMessages.value = reply
+            buyerChatByWorkspace[key] = reply
             return
         }
 
         if (!syncStatus.value.effectiveOnline) {
-            _buyerChatMessages.value = _buyerChatMessages.value + BuyerChatMessage(
+            val reply = _buyerChatMessages.value + BuyerChatMessage(
                 id = System.currentTimeMillis() + 1,
                 isBuyer = false,
                 text = "You appear offline right now. Check the live catalog cards above or reconnect for instant AI chat."
             )
+            _buyerChatMessages.value = reply
+            buyerChatByWorkspace[key] = reply
             return
         }
 
+        val storeNameSnapshot = workspaceDisplayLabel()
         viewModelScope.launch {
             _buyerChatLoading.value = true
             try {
                 val (reply, _) = aiService.chatWithBuyerAgent(
                     buyerMessage = clean,
-                    storeName = _selectedTemplate.value.depotName,
+                    storeName = storeNameSnapshot,
                     catalogSkus = skus.value,
                     safetyBuffer = cfg.safetyStockBuffer,
                     priceFloorLocked = cfg.priceFloorLocked,
@@ -1509,16 +1844,24 @@ class StockLensViewModel(
                     suggestedQty = reply.suggestedOrderQty,
                     escalated = reply.escalateToOwner
                 )
-                _buyerChatMessages.value = _buyerChatMessages.value + agentMsg
+                if (workspaceKey() == key) {
+                    val updated = _buyerChatMessages.value + agentMsg
+                    _buyerChatMessages.value = updated
+                    buyerChatByWorkspace[key] = updated
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Buyer AI agent error: ${e.message}", e)
-                _buyerChatMessages.value = _buyerChatMessages.value + BuyerChatMessage(
-                    id = System.currentTimeMillis() + 3,
-                    isBuyer = false,
-                    text = "Unable to reach AI Shop Assistant right now (${e.localizedMessage ?: "network error"}). You can still reserve any in-stock item directly."
-                )
+                if (workspaceKey() == key) {
+                    val errList = _buyerChatMessages.value + BuyerChatMessage(
+                        id = System.currentTimeMillis() + 3,
+                        isBuyer = false,
+                        text = "Unable to reach AI Shop Assistant right now (${e.localizedMessage ?: "network error"}). You can still reserve any in-stock item directly."
+                    )
+                    _buyerChatMessages.value = errList
+                    buyerChatByWorkspace[key] = errList
+                }
             } finally {
                 _buyerChatLoading.value = false
             }
@@ -1536,8 +1879,12 @@ class StockLensViewModel(
             _snackbarMessage.value = "Only $sellable ${sku.retailUnitName}s available after safety stock buffer."
             return
         }
+        val (bizId, brId) = activeWorkspace.value
+        val key = workspaceKey(bizId, brId)
         viewModelScope.launch {
             val res = repository.submitBuyerReservation(
+                businessId = bizId,
+                branchId = brId,
                 templateId = _selectedTemplate.value.id,
                 skuId = sku.id,
                 quantity = quantity,
@@ -1547,11 +1894,15 @@ class StockLensViewModel(
             )
             res.onSuccess {
                 val total = quantity * sku.sellingPriceNaira
-                _buyerChatMessages.value = _buyerChatMessages.value + BuyerChatMessage(
-                    id = System.currentTimeMillis() + 4,
-                    isBuyer = false,
-                    text = "Order Reserved! $quantity ${sku.retailUnitName}(s) of ${sku.name} (${NairaFormatter.format(total)}) deducted from live stock & attributed to ref=$staffRef."
-                )
+                if (workspaceKey() == key) {
+                    val updated = _buyerChatMessages.value + BuyerChatMessage(
+                        id = System.currentTimeMillis() + 4,
+                        isBuyer = false,
+                        text = "Order Reserved! $quantity ${sku.retailUnitName}(s) of ${sku.name} (${NairaFormatter.format(total)}) deducted from live stock & attributed to ref=$staffRef."
+                    )
+                    _buyerChatMessages.value = updated
+                    buyerChatByWorkspace[key] = updated
+                }
                 _snackbarMessage.value = "Buyer order reserved (${NairaFormatter.format(total)}) • Ref: $staffRef"
             }.onFailure { err ->
                 _snackbarMessage.value = err.message ?: "Reservation failed."

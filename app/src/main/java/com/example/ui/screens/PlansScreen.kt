@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.BillingCycle
 import com.example.data.model.ComingSoonFeature
 import com.example.data.model.PlanCheckoutMethod
+import com.example.data.model.PlanEntitlements
 import com.example.data.model.SubscriptionPlanId
 import com.example.data.model.SubscriptionUiState
 import com.example.ui.components.AppleSegmentedControl
@@ -92,10 +93,10 @@ private val PLAN_TIERS = listOf(
         isRecommended = false,
         ctaLabel = "Choose Starter",
         includedNow = listOf(
-            "Camera Stock Audits",
+            "1 Business · 1 Branch",
+            "Camera Stock Audits & Audit Chain",
             "Sales & Credit Ledger",
-            "Offline Sync",
-            "WhatsApp Daily Summary"
+            "Offline Sync & WhatsApp Summary"
         ),
         comingSoon = emptyList()
     ),
@@ -108,9 +109,10 @@ private val PLAN_TIERS = listOf(
         isRecommended = true,
         ctaLabel = "Start Growth Plan",
         includedNow = listOf(
-            "Everything in Starter",
-            "Owner & Staff Roles",
-            "Replacement-Cost Margin Alerts"
+            "2 Businesses · Up to 3 Branches each",
+            "Owner PIN & Staff Role Permissions",
+            "Replacement-Cost Margin Alerts",
+            "Voice & OCR Evidence Archive"
         ),
         comingSoon = listOf(
             "AI Buyer Shop Agent",
@@ -126,7 +128,8 @@ private val PLAN_TIERS = listOf(
         isRecommended = false,
         ctaLabel = "Activate Multi-Branch",
         includedNow = listOf(
-            "Multi-warehouse control",
+            "Unlimited Workspaces & Branches",
+            "Cross-branch audit governance",
             "Dedicated depot onboarding"
         ),
         comingSoon = listOf(
@@ -142,15 +145,19 @@ fun PlansScreen(
     onBack: () -> Unit,
     onSelectBillingCycle: (BillingCycle) -> Unit,
     onActivatePlan: (SubscriptionPlanId, PlanCheckoutMethod) -> Unit,
-    onToggleNotifyFeature: (String) -> Unit
+    onToggleNotifyFeature: (String) -> Unit,
+    entitlements: PlanEntitlements = PlanEntitlements.forPlan(subscriptionState.activePlan),
+    totalBusinessesCount: Int = 1,
+    activeBusinessBranchesCount: Int = 1,
+    totalBranchesCount: Int = 1,
+    activeBusinessName: String = ""
 ) {
     BackHandler(onBack = onBack)
 
     var checkoutPlan by remember { mutableStateOf<PlanTierSpec?>(null) }
     var selectedCheckoutMethod by remember { mutableStateOf(PlanCheckoutMethod.BANK_TRANSFER) }
 
-    if (checkoutPlan != null) {
-        val plan = checkoutPlan!!
+    checkoutPlan?.let { plan ->
         val amount = if (subscriptionState.billingCycle == BillingCycle.MONTHLY) {
             plan.monthlyNaira
         } else {
@@ -312,8 +319,12 @@ fun PlansScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Active Trial / Plan Banner
+        // Active Trial / Plan Banner + Workspace & Branch Usage
         item {
+            val maxBizLabel = if (entitlements.maxBusinesses >= 999) "Unlimited" else entitlements.maxBusinesses.toString()
+            val maxTotalBrLabel = if (entitlements.totalBranchesCap >= 999) "Unlimited" else entitlements.totalBranchesCap.toString()
+            val maxBrPerBizLabel = if (entitlements.maxBranchesPerBusiness >= 999) "Unlimited" else entitlements.maxBranchesPerBusiness.toString()
+
             Surface(
                 color = PureWhite,
                 shape = RoundedCornerShape(16.dp),
@@ -322,28 +333,120 @@ fun PlansScreen(
                     .fillMaxWidth()
                     .testTag("plans_status_card")
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(EmeraldVerified)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (subscriptionState.activePlan == SubscriptionPlanId.TRIAL) {
+                                    "14-Day Free Trial — ${subscriptionState.trialDaysRemaining} days left"
+                                } else {
+                                    "${subscriptionState.activePlan.displayName} Active (${subscriptionState.billingCycle.label})"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (activeBusinessName.isNotBlank()) {
+                                Text(
+                                    text = "Scoped to $activeBusinessName",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = InkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = HairlineOutline)
+
+                    Surface(
+                        color = SurfaceLow,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, HairlineOutline),
                         modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(EmeraldVerified)
-                    )
-                    Text(
-                        text = if (subscriptionState.activePlan == SubscriptionPlanId.TRIAL) {
-                            "14-Day Free Trial Active — ${subscriptionState.trialDaysRemaining} days remaining"
-                        } else {
-                            "${subscriptionState.activePlan.displayName} Active (${subscriptionState.billingCycle.label})"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = InkPrimary
-                    )
+                            .fillMaxWidth()
+                            .testTag("plans_workspace_usage_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Workspaces",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkSecondary
+                                )
+                                Text(
+                                    text = "$totalBusinessesCount / $maxBizLabel",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = InkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "This Business",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkSecondary
+                                )
+                                Text(
+                                    text = "$activeBusinessBranchesCount / $maxBrPerBizLabel br",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = InkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Total Branches",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkSecondary
+                                )
+                                Text(
+                                    text = "$totalBranchesCount / $maxTotalBrLabel",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CobaltPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

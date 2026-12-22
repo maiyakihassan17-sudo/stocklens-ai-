@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.example.data.model.BillingCycle
 import com.example.data.model.ComingSoonFeature
 import com.example.data.model.PlanCheckoutMethod
@@ -56,26 +57,48 @@ private val ROADMAP_SEEDS = listOf(
     )
 )
 
-class LocalSubscriptionStore(context: Context) {
-    private val prefs = context.getSharedPreferences("stocklens_mvp_prefs", Context.MODE_PRIVATE)
+class LocalSubscriptionStore internal constructor(
+    private val prefs: SharedPreferences,
+    initialBusinessId: String = DEFAULT_BUSINESS_ID
+) {
+    constructor(context: Context, initialBusinessId: String = DEFAULT_BUSINESS_ID) : this(
+        context.getSharedPreferences("stocklens_mvp_prefs", Context.MODE_PRIVATE),
+        initialBusinessId
+    )
 
-    private val _subscriptionState = MutableStateFlow(readSubscriptionState())
+    private var activeBusinessId: String = sanitizeKey(initialBusinessId)
+
+    private val _subscriptionState = MutableStateFlow(readSubscriptionState(activeBusinessId))
     val subscriptionState: StateFlow<SubscriptionUiState> = _subscriptionState.asStateFlow()
 
-    private val _comingSoonFeatures = MutableStateFlow(readFeatures())
+    private val _comingSoonFeatures = MutableStateFlow(readFeatures(activeBusinessId))
     val comingSoonFeatures: StateFlow<List<ComingSoonFeature>> = _comingSoonFeatures.asStateFlow()
 
-    private fun readSubscriptionState(): SubscriptionUiState {
-        val planName = prefs.getString("active_plan", SubscriptionPlanId.TRIAL.name)
-        val cycleName = prefs.getString("billing_cycle", BillingCycle.MONTHLY.name)
-        val methodName = prefs.getString("payment_method", null)
-        val activatedAt = if (prefs.contains("activated_at_ms")) prefs.getLong("activated_at_ms", 0L) else null
+    fun switchBusiness(businessId: String) {
+        val next = sanitizeKey(businessId)
+        if (next == activeBusinessId) return
+        activeBusinessId = next
+        _subscriptionState.value = readSubscriptionState(activeBusinessId)
+        _comingSoonFeatures.value = readFeatures(activeBusinessId)
+    }
+
+    private fun key(bizId: String, name: String): String = "biz_${bizId}_$name"
+
+    private fun sanitizeKey(raw: String): String =
+        raw.trim().replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { DEFAULT_BUSINESS_ID }
+
+    private fun readSubscriptionState(bizId: String): SubscriptionUiState {
+        val planName = prefs.getString(key(bizId, "active_plan"), SubscriptionPlanId.TRIAL.name)
+        val cycleName = prefs.getString(key(bizId, "billing_cycle"), BillingCycle.MONTHLY.name)
+        val methodName = prefs.getString(key(bizId, "payment_method"), null)
+        val activatedKey = key(bizId, "activated_at_ms")
+        val activatedAt = if (prefs.contains(activatedKey)) prefs.getLong(activatedKey, 0L) else null
         return SubscriptionUiState(
             activePlan = SubscriptionPlanId.entries.firstOrNull { it.name == planName }
                 ?: SubscriptionPlanId.TRIAL,
             billingCycle = BillingCycle.entries.firstOrNull { it.name == cycleName }
                 ?: BillingCycle.MONTHLY,
-            trialDaysRemaining = prefs.getInt("trial_days_remaining", 14),
+            trialDaysRemaining = prefs.getInt(key(bizId, "trial_days_remaining"), 14),
             lastPaymentMethod = methodName?.let { m ->
                 PlanCheckoutMethod.entries.firstOrNull { it.name == m }
             },
@@ -83,9 +106,9 @@ class LocalSubscriptionStore(context: Context) {
         )
     }
 
-    private fun readFeatures(): List<ComingSoonFeature> = ROADMAP_SEEDS.map { seed ->
-        val notified = prefs.getBoolean("notify_${seed.id}", false)
-        val votes = prefs.getInt("votes_${seed.id}", seed.defaultVotes)
+    private fun readFeatures(bizId: String): List<ComingSoonFeature> = ROADMAP_SEEDS.map { seed ->
+        val notified = prefs.getBoolean(key(bizId, "notify_${seed.id}"), false)
+        val votes = prefs.getInt(key(bizId, "votes_${seed.id}"), seed.defaultVotes)
         ComingSoonFeature(
             id = seed.id,
             title = seed.title,
@@ -97,16 +120,16 @@ class LocalSubscriptionStore(context: Context) {
     }
 
     fun setBillingCycle(cycle: BillingCycle) {
-        prefs.edit().putString("billing_cycle", cycle.name).apply()
+        prefs.edit().putString(key(activeBusinessId, "billing_cycle"), cycle.name).apply()
         _subscriptionState.value = _subscriptionState.value.copy(billingCycle = cycle)
     }
 
     fun activatePlan(planId: SubscriptionPlanId, method: PlanCheckoutMethod) {
         val now = System.currentTimeMillis()
         prefs.edit()
-            .putString("active_plan", planId.name)
-            .putString("payment_method", method.name)
-            .putLong("activated_at_ms", now)
+            .putString(key(activeBusinessId, "active_plan"), planId.name)
+            .putString(key(activeBusinessId, "payment_method"), method.name)
+            .putLong(key(activeBusinessId, "activated_at_ms"), now)
             .apply()
         _subscriptionState.value = _subscriptionState.value.copy(
             activePlan = planId,
@@ -121,8 +144,8 @@ class LocalSubscriptionStore(context: Context) {
         val nextNotified = !target.notifiedByUser
         val nextVotes = if (nextNotified) target.voteCount + 1 else (target.voteCount - 1).coerceAtLeast(0)
         prefs.edit()
-            .putBoolean("notify_${featureId}", nextNotified)
-            .putInt("votes_${featureId}", nextVotes)
+            .putBoolean(key(activeBusinessId, "notify_${featureId}"), nextNotified)
+            .putInt(key(activeBusinessId, "votes_${featureId}"), nextVotes)
             .apply()
         val updated = current.map {
             if (it.id == featureId) it.copy(notifiedByUser = nextNotified, voteCount = nextVotes) else it
@@ -131,9 +154,22 @@ class LocalSubscriptionStore(context: Context) {
         return updated.firstOrNull { it.id == featureId }
     }
 
+    fun resetActiveBusiness() {
+        val prefix = "biz_${activeBusinessId}_"
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(prefix) }.forEach { editor.remove(it) }
+        editor.apply()
+        _subscriptionState.value = readSubscriptionState(activeBusinessId)
+        _comingSoonFeatures.value = readFeatures(activeBusinessId)
+    }
+
     fun resetToDefaults() {
         prefs.edit().clear().apply()
-        _subscriptionState.value = readSubscriptionState()
-        _comingSoonFeatures.value = readFeatures()
+        _subscriptionState.value = readSubscriptionState(activeBusinessId)
+        _comingSoonFeatures.value = readFeatures(activeBusinessId)
+    }
+
+    companion object {
+        const val DEFAULT_BUSINESS_ID = "biz_building"
     }
 }

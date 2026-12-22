@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -54,6 +56,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,9 +86,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.local.SkuEntity
 import com.example.data.model.AiOperationState
+import com.example.data.model.AuditChainStatus
 import com.example.data.model.ManagerPermissions
 import com.example.data.model.StockCountAiResult
 import com.example.data.model.UserRole
+import com.example.data.model.VerticalPack
 import com.example.ui.components.CameraXPreview
 import com.example.ui.components.StatusDotBadge
 import com.example.ui.components.StockImageThumbnail
@@ -109,7 +114,7 @@ import com.example.ui.theme.WarningContainer
 import com.example.util.BitmapHelper
 import com.example.util.NairaFormatter
 
-private val VARIANCE_REASONS = listOf("Damaged", "Unlogged Sale", "Recount")
+private val VARIANCE_REASONS = listOf("Damaged", "Unlogged Sale", "Recount", "Supplier Short", "Theft")
 
 @Composable
 fun CameraAuditScreen(
@@ -119,9 +124,12 @@ fun CameraAuditScreen(
     auditAiState: AiOperationState<StockCountAiResult>,
     gpsStamp: Pair<String, Boolean>,
     deviceStampId: String,
+    activeVerticalPack: VerticalPack = VerticalPack.CEMENT_BUILDING,
+    isOnline: Boolean = true,
     onRunVisionCount: (Bitmap) -> Unit,
     onRefreshGps: () -> Unit,
     onOpenWaybillIntake: (() -> Unit)? = null,
+    onOpenVoice: (() -> Unit)? = null,
     onClose: () -> Unit,
     onSubmitAudit: (
         skuId: String,
@@ -131,7 +139,9 @@ fun CameraAuditScreen(
         confidenceScore: Int,
         lightingFlag: Boolean,
         imageBitmap: Bitmap?,
-        fallbackDrawableKey: String?
+        fallbackDrawableKey: String?,
+        varianceReason: String,
+        voiceNoteOrEvidence: String
     ) -> Unit
 ) {
     val canSeeFinancials = role == UserRole.OWNER || permissions.viewFinancialValues
@@ -161,6 +171,7 @@ fun CameraAuditScreen(
     var aiConfidence by remember { mutableIntStateOf(100) }
     var lightingFlag by remember { mutableStateOf(false) }
     var selectedVarianceReason by remember { mutableStateOf("Damaged") }
+    var evidenceNote by remember { mutableStateOf("") }
 
     BackHandler {
         if (showAuditSheet) {
@@ -383,6 +394,43 @@ fun CameraAuditScreen(
                 }
             }
 
+            // Camera permission pill in clean top bar area (never collides with center brackets)
+            if (!hasCameraPermission && capturedBitmap == null && !showAuditSheet) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Surface(
+                        onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                        color = CobaltPrimary.copy(alpha = 0.92f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("audit_camera_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CameraAlt,
+                                contentDescription = null,
+                                tint = PureWhite,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Enable Live Camera",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = PureWhite
+                            )
+                        }
+                    }
+                }
+            }
+
             if (!showAuditSheet) {
                 // CAPTURE MODE: Framing Brackets + Quick Source Pills + Single 68dp Shutter Button
                 Column(
@@ -404,56 +452,26 @@ fun CameraAuditScreen(
                     ) {
                         CornerFramingGuides(modifier = Modifier.fillMaxSize())
 
-                        when {
-                            auditAiState is AiOperationState.Loading -> {
-                                Surface(
-                                    color = InkPrimary.copy(alpha = 0.78f),
-                                    shape = CircleShape
+                        if (auditAiState is AiOperationState.Loading) {
+                            Surface(
+                                color = InkPrimary.copy(alpha = 0.78f),
+                                shape = CircleShape
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        CircularProgressIndicator(
-                                            color = PureWhite,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "Counting stack units…",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = PureWhite
-                                        )
-                                    }
-                                }
-                            }
-                            !hasCameraPermission && capturedBitmap == null -> {
-                                Surface(
-                                    onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
-                                    color = InkPrimary.copy(alpha = 0.78f),
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("audit_camera_button")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.CameraAlt,
-                                            contentDescription = null,
-                                            tint = PureWhite,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = "Enable Live Camera",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = PureWhite
-                                        )
-                                    }
+                                    CircularProgressIndicator(
+                                        color = PureWhite,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Counting stack units…",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = PureWhite
+                                    )
                                 }
                             }
                         }
@@ -463,7 +481,7 @@ fun CameraAuditScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Subtle Frosted Quick-Source Pills (Gallery, Cement Sample, Crates Sample, Manual Count)
+                        // Vertical-pack-adaptive quick-source fallback rail (Gallery, Samples, Manual Count)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -479,38 +497,27 @@ fun CameraAuditScreen(
                                 },
                                 testTag = "audit_upload_button"
                             )
-                            ViewfinderPill(
-                                label = "Cement Sample",
-                                onClick = {
-                                    val bmp = BitmapHelper.decodeScaledBitmapFromResource(
-                                        context,
-                                        R.drawable.img_sample_cement_stack
-                                    )
-                                    if (bmp != null) {
-                                        capturedBitmap = bmp
-                                        sampleDrawableKey = "drawable:img_sample_cement_stack"
-                                        showAuditSheet = true
-                                        onRunVisionCount(bmp)
-                                    }
-                                },
-                                testTag = "audit_sample_cement_stack"
-                            )
-                            ViewfinderPill(
-                                label = "Crates Sample",
-                                onClick = {
-                                    val bmp = BitmapHelper.decodeScaledBitmapFromResource(
-                                        context,
-                                        R.drawable.img_sample_beverage_crates
-                                    )
-                                    if (bmp != null) {
-                                        capturedBitmap = bmp
-                                        sampleDrawableKey = "drawable:img_sample_beverage_crates"
-                                        showAuditSheet = true
-                                        onRunVisionCount(bmp)
-                                    }
-                                },
-                                testTag = "audit_sample_beverage_crates"
-                            )
+                            activeVerticalPack.sampleLabels.forEach { (label, key) ->
+                                val drawableRes = when (key) {
+                                    "drawable:img_sample_beverage_crates" -> R.drawable.img_sample_beverage_crates
+                                    "drawable:img_sample_waybill" -> R.drawable.img_sample_waybill
+                                    else -> R.drawable.img_sample_cement_stack
+                                }
+                                val tagSuffix = key.substringAfter("drawable:")
+                                ViewfinderPill(
+                                    label = label,
+                                    onClick = {
+                                        val bmp = BitmapHelper.decodeScaledBitmapFromResource(context, drawableRes)
+                                        if (bmp != null) {
+                                            capturedBitmap = bmp
+                                            sampleDrawableKey = key
+                                            showAuditSheet = true
+                                            onRunVisionCount(bmp)
+                                        }
+                                    },
+                                    testTag = "audit_sample_$tagSuffix"
+                                )
+                            }
                             ViewfinderPill(
                                 label = "Manual Count",
                                 icon = Icons.Filled.Edit,
@@ -691,14 +698,14 @@ fun CameraAuditScreen(
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .heightIn(min = 40.dp)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable {
                                                 showAuditSheet = false
                                                 capturedBitmap = null
                                                 sampleDrawableKey = null
                                             }
-                                            .padding(horizontal = 8.dp)
+                                            .padding(horizontal = 10.dp)
                                             .testTag("audit_retake_button")
                                     ) {
                                         Text(
@@ -840,7 +847,18 @@ fun CameraAuditScreen(
                             }
                         }
 
-                        // Live Comparison Row
+                        // Live Comparison Strip: AI Count vs. Expected Book vs. Variance + Audit Chain Badge
+                        val chainPreview = AuditChainStatus.compute(variance, synced = isOnline)
+                        val chainBg = when (chainPreview) {
+                            AuditChainStatus.VERIFIED -> EmeraldContainer
+                            AuditChainStatus.VARIANCE_FLAGGED -> CrimsonContainer
+                            AuditChainStatus.QUEUED -> WarningContainer
+                        }
+                        val chainFg = when (chainPreview) {
+                            AuditChainStatus.VERIFIED -> OnEmeraldContainer
+                            AuditChainStatus.VARIANCE_FLAGGED -> OnCrimsonContainer
+                            AuditChainStatus.QUEUED -> OnWarningContainer
+                        }
                         val varianceBg = when {
                             variance == 0 -> EmeraldContainer
                             variance < 0 -> CrimsonContainer
@@ -852,10 +870,10 @@ fun CameraAuditScreen(
                             else -> OnWarningContainer
                         }
                         val varianceText = when {
-                            variance == 0 -> "Variance: 0 ${unitLabel}s"
-                            variance > 0 -> "Variance: +$variance ${unitLabel}s"
-                            canSeeFinancials -> "Variance: $variance (${NairaFormatter.format(varianceValue)})"
-                            else -> "Variance: $variance ${unitLabel}s"
+                            variance == 0 -> "0 ${unitLabel}s"
+                            variance > 0 -> "+$variance ${unitLabel}s"
+                            canSeeFinancials -> "$variance (${NairaFormatter.format(varianceValue)})"
+                            else -> "$variance ${unitLabel}s"
                         }
 
                         Surface(
@@ -864,38 +882,120 @@ fun CameraAuditScreen(
                             border = BorderStroke(1.dp, HairlineOutline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "Book Stock: $bookStock ${unitLabel}s",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = InkSecondary,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 8.dp)
-                                )
-                                Surface(
-                                    color = varianceBg,
-                                    shape = CircleShape
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "AI Detected",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = InkSecondary
+                                        )
+                                        Text(
+                                            text = if (aiCount > 0) "$aiCount ${unitLabel}s" else "Manual",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CobaltPrimary
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = "Expected (Book)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = InkSecondary
+                                        )
+                                        Text(
+                                            text = "$bookStock ${unitLabel}s",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = InkPrimary
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "Variance",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = InkSecondary
+                                        )
+                                        Surface(color = varianceBg, shape = CircleShape) {
+                                            Text(
+                                                text = varianceText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = varianceFg,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = HairlineOutline)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = varianceText,
+                                        text = "Receipt Audit-Chain Tag",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = varianceFg,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        color = InkSecondary
+                                    )
+                                    StatusDotBadge(
+                                        text = chainPreview.label,
+                                        containerColor = chainBg,
+                                        contentColor = chainFg,
+                                        dotColor = chainFg
                                     )
                                 }
                             }
                         }
 
-                        // Variance Reason Chips (Shown only when variance != 0)
+                        // Voice Note / OCR Evidence Input
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .imePadding(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = evidenceNote,
+                                onValueChange = { evidenceNote = it.take(240) },
+                                label = { Text("Voice / OCR evidence note (optional)") },
+                                placeholder = { Text("e.g., 2 torn bags near gate, waybill #442") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("audit_evidence_input")
+                            )
+                            if (onOpenVoice != null) {
+                                Surface(
+                                    onClick = onOpenVoice,
+                                    color = CobaltContainer,
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("audit_evidence_voice_button")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Mic,
+                                            contentDescription = "Dictate evidence note",
+                                            tint = CobaltPrimary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Conditional Variance Reason Chips (Shown only when variance != 0)
                         if (variance != 0) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -904,12 +1004,14 @@ fun CameraAuditScreen(
                                     .testTag("variance_reasons_section")
                             ) {
                                 Text(
-                                    text = "Variance Reason",
+                                    text = "Variance Reason (Required)",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = InkSecondary
                                 )
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     VARIANCE_REASONS.forEach { reason ->
@@ -923,13 +1025,12 @@ fun CameraAuditScreen(
                                                 color = if (isActive) CobaltPrimary else HairlineOutline
                                             ),
                                             modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 42.dp)
+                                                .heightIn(min = 48.dp)
                                                 .testTag("variance_reason_${reason.lowercase().replace(" ", "_")}")
                                         ) {
                                             Box(
                                                 contentAlignment = Alignment.Center,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                                             ) {
                                                 Text(
                                                     text = reason,
@@ -937,8 +1038,7 @@ fun CameraAuditScreen(
                                                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
                                                     color = if (isActive) OnCobaltContainer else InkPrimary,
                                                     maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -1005,8 +1105,11 @@ fun CameraAuditScreen(
                                     aiConfidence,
                                     lightingFlag,
                                     capturedBitmap,
-                                    sampleDrawableKey
+                                    sampleDrawableKey,
+                                    if (variance != 0) selectedVarianceReason else "",
+                                    evidenceNote.trim()
                                 )
+                                evidenceNote = ""
                                 showAuditSheet = false
                                 capturedBitmap = null
                                 sampleDrawableKey = null
@@ -1071,7 +1174,7 @@ private fun ViewfinderPill(
         shape = CircleShape,
         border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.25f)),
         modifier = Modifier
-            .heightIn(min = 42.dp)
+            .heightIn(min = 48.dp)
             .testTag(testTag)
     ) {
         Row(

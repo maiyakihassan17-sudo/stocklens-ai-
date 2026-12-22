@@ -7,6 +7,8 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
+        BusinessEntity::class,
+        BranchEntity::class,
         SkuEntity::class,
         StockLedgerEntity::class,
         AuditLogEntity::class,
@@ -14,7 +16,7 @@ import androidx.room.RoomDatabase
         CreditCustomerEntity::class,
         CreditTransactionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class StockLensDatabase : RoomDatabase() {
@@ -30,7 +32,7 @@ abstract class StockLensDatabase : RoomDatabase() {
                     context.applicationContext,
                     StockLensDatabase::class.java,
                     "stocklens_offline.db"
-                ).fallbackToDestructiveMigration()
+                ).fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also { INSTANCE = it }
             }
         }

@@ -1,9 +1,40 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "skus")
+@Entity(tableName = "businesses")
+data class BusinessEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val verticalPackId: String,
+    val templateId: String,
+    val defaultBulkUnit: String,
+    val defaultRetailUnit: String,
+    val defaultUnitsPerBulk: Int,
+    val currencySymbol: String = "₦",
+    val createdAtMs: Long = 0L
+)
+
+@Entity(
+    tableName = "branches",
+    indices = [Index(value = ["businessId"])]
+)
+data class BranchEntity(
+    @PrimaryKey val id: String,
+    val businessId: String,
+    val name: String,
+    val cityOrArea: String,
+    val gpsCoordinates: String,
+    val isPrimary: Boolean = false,
+    val createdAtMs: Long = 0L
+)
+
+@Entity(
+    tableName = "skus",
+    indices = [Index(value = ["businessId", "branchId"])]
+)
 data class SkuEntity(
     @PrimaryKey val id: String,
     val templateId: String,
@@ -24,10 +55,15 @@ data class SkuEntity(
     val regulatoryCode: String,
     val expiryDateIso: String?,
     val sampleDrawableKey: String?,
-    val countingMode: String = "Stack / Layers"
+    val countingMode: String = "Stack / Layers",
+    val businessId: String = "biz_building",
+    val branchId: String = "br_orile"
 )
 
-@Entity(tableName = "stock_ledger")
+@Entity(
+    tableName = "stock_ledger",
+    indices = [Index(value = ["businessId", "branchId"])]
+)
 data class StockLedgerEntity(
     @PrimaryKey val id: String,
     val templateId: String,
@@ -41,10 +77,15 @@ data class StockLedgerEntity(
     val staffName: String,
     val staffRole: String,
     val timestampMs: Long,
-    val synced: Boolean
+    val synced: Boolean,
+    val businessId: String = "biz_building",
+    val branchId: String = "br_orile"
 )
 
-@Entity(tableName = "audit_logs")
+@Entity(
+    tableName = "audit_logs",
+    indices = [Index(value = ["businessId", "branchId"])]
+)
 data class AuditLogEntity(
     @PrimaryKey val id: String,
     val templateId: String,
@@ -64,10 +105,18 @@ data class AuditLogEntity(
     val gpsCoordinates: String,
     val deviceId: String,
     val timestampMs: Long,
-    val synced: Boolean
+    val synced: Boolean,
+    val businessId: String = "biz_building",
+    val branchId: String = "br_orile",
+    val varianceReason: String = "",
+    val voiceNoteOrEvidence: String = "",
+    val auditChainStatus: String = "Verified"
 )
 
-@Entity(tableName = "intake_records")
+@Entity(
+    tableName = "intake_records",
+    indices = [Index(value = ["businessId", "branchId"])]
+)
 data class IntakeRecordEntity(
     @PrimaryKey val id: String,
     val templateId: String,
@@ -93,10 +142,15 @@ data class IntakeRecordEntity(
     val orderedQuantity: Int = quantityAdded,
     val deliveredOnTime: Boolean = true,
     val deliveryHours: Int = 6,
-    val invoiceMatched: Boolean = true
+    val invoiceMatched: Boolean = true,
+    val businessId: String = "biz_building",
+    val branchId: String = "br_orile"
 )
 
-@Entity(tableName = "credit_customers")
+@Entity(
+    tableName = "credit_customers",
+    indices = [Index(value = ["businessId", "branchId"])]
+)
 data class CreditCustomerEntity(
     @PrimaryKey val id: String,
     val templateId: String,
@@ -107,10 +161,15 @@ data class CreditCustomerEntity(
     val outstandingBalanceNaira: Double,
     val lastPurchaseSummary: String,
     val oldestInvoiceTimestampMs: Long,
-    val lastPaymentTimestampMs: Long
+    val lastPaymentTimestampMs: Long,
+    val businessId: String = "biz_building",
+    val branchId: String = "br_orile"
 )
 
-@Entity(tableName = "credit_transactions")
+@Entity(
+    tableName = "credit_transactions",
+    indices = [Index(value = ["businessId", "branchId"])]
+)
 data class CreditTransactionEntity(
     @PrimaryKey val id: String,
     val templateId: String,
@@ -121,5 +180,7 @@ data class CreditTransactionEntity(
     val note: String,
     val staffName: String,
     val timestampMs: Long,
-    val synced: Boolean
+    val synced: Boolean,
+    val businessId: String = "biz_building",
+    val branchId: String = "br_orile"
 )

@@ -91,7 +91,7 @@ service cloud.firestore {
         'marginPercentFloor', 'regulatoryCode', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'templateId', 'name', 'skuCode', 'category',
+        'templateId', 'businessId', 'branchId', 'name', 'skuCode', 'category',
         'bulkUnitName', 'retailUnitName', 'unitsPerBulk',
         'openingStock', 'currentBookStock', 'lastVerifiedCount', 'reorderPoint',
         'costPriceNaira', 'previousCostPriceNaira', 'sellingPriceNaira',
@@ -99,6 +99,8 @@ service cloud.firestore {
         'countingMode', 'createdAt', 'updatedAt'
       ]) &&
       data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      (!data.keys().hasAny(['businessId']) || boundedStr(data.businessId, 80)) &&
+      (!data.keys().hasAny(['branchId']) || boundedStr(data.branchId, 80)) &&
       nonEmptyStr(data.name, 160) &&
       nonEmptyStr(data.skuCode, 60) &&
       nonEmptyStr(data.category, 80) &&
@@ -130,13 +132,19 @@ service cloud.firestore {
         'gpsCoordinates', 'deviceId', 'timestampMs', 'createdAt'
       ]) &&
       data.keys().hasOnly([
-        'templateId', 'skuId', 'skuName', 'bookStockAtAudit',
+        'templateId', 'businessId', 'branchId', 'skuId', 'skuName', 'bookStockAtAudit',
         'aiDetectedCount', 'confirmedPhysicalCount', 'varianceUnits',
         'varianceValueNaira', 'aiExplanation', 'confidenceScore',
         'lightingFlag', 'imageUriOrDrawable', 'staffName', 'staffRole',
-        'gpsCoordinates', 'deviceId', 'timestampMs', 'createdAt'
+        'gpsCoordinates', 'deviceId', 'timestampMs', 'varianceReason',
+        'voiceNoteOrEvidence', 'auditChainStatus', 'createdAt'
       ]) &&
       data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      (!data.keys().hasAny(['businessId']) || boundedStr(data.businessId, 80)) &&
+      (!data.keys().hasAny(['branchId']) || boundedStr(data.branchId, 80)) &&
+      (!data.keys().hasAny(['varianceReason']) || boundedStr(data.varianceReason, 100)) &&
+      (!data.keys().hasAny(['voiceNoteOrEvidence']) || boundedStr(data.voiceNoteOrEvidence, 400)) &&
+      (!data.keys().hasAny(['auditChainStatus']) || data.auditChainStatus in ['Verified', 'Variance-Flagged', 'Queued']) &&
       nonEmptyStr(data.skuId, 80) &&
       nonEmptyStr(data.skuName, 160) &&
       data.bookStockAtAudit is int && data.bookStockAtAudit >= 0 &&
@@ -166,7 +174,7 @@ service cloud.firestore {
         'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'templateId', 'supplierName', 'waybillNumber', 'skuId', 'itemDescription',
+        'templateId', 'businessId', 'branchId', 'supplierName', 'waybillNumber', 'skuId', 'itemDescription',
         'quantityAdded', 'orderedQuantity', 'deliveredOnTime', 'deliveryHours', 'invoiceMatched',
         'unitCostNaira', 'previousCostNaira',
         'recommendedMinSellPriceNaira', 'priceJumpPercent', 'batchNumber',
@@ -175,6 +183,8 @@ service cloud.firestore {
         'createdAt', 'updatedAt'
       ]) &&
       data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      (!data.keys().hasAny(['businessId']) || boundedStr(data.businessId, 80)) &&
+      (!data.keys().hasAny(['branchId']) || boundedStr(data.branchId, 80)) &&
       nonEmptyStr(data.supplierName, 160) &&
       nonEmptyStr(data.waybillNumber, 80) &&
       (!data.keys().hasAny(['skuId']) || boundedStr(data.skuId, 80)) &&
@@ -208,11 +218,13 @@ service cloud.firestore {
         'staffName', 'staffRole', 'timestampMs', 'createdAt'
       ]) &&
       data.keys().hasOnly([
-        'templateId', 'skuId', 'skuName', 'eventType',
+        'templateId', 'businessId', 'branchId', 'skuId', 'skuName', 'eventType',
         'deltaUnits', 'balanceAfter', 'unitValueNaira', 'note',
         'staffName', 'staffRole', 'timestampMs', 'createdAt'
       ]) &&
       data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      (!data.keys().hasAny(['businessId']) || boundedStr(data.businessId, 80)) &&
+      (!data.keys().hasAny(['branchId']) || boundedStr(data.branchId, 80)) &&
       nonEmptyStr(data.skuId, 80) &&
       nonEmptyStr(data.skuName, 160) &&
       data.eventType in ['OPENING', 'AUDIT', 'INTAKE', 'SALE', 'DAMAGE_WRITEOFF'] &&
@@ -233,11 +245,13 @@ service cloud.firestore {
         'oldestInvoiceTimestampMs', 'lastPaymentTimestampMs', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'templateId', 'customerName', 'phoneNumber', 'businessOrSiteName',
+        'templateId', 'businessId', 'branchId', 'customerName', 'phoneNumber', 'businessOrSiteName',
         'creditLimitNaira', 'outstandingBalanceNaira', 'lastPurchaseSummary',
         'oldestInvoiceTimestampMs', 'lastPaymentTimestampMs', 'createdAt', 'updatedAt'
       ]) &&
       data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      (!data.keys().hasAny(['businessId']) || boundedStr(data.businessId, 80)) &&
+      (!data.keys().hasAny(['branchId']) || boundedStr(data.branchId, 80)) &&
       nonEmptyStr(data.customerName, 140) &&
       nonEmptyStr(data.phoneNumber, 40) &&
       nonEmptyStr(data.businessOrSiteName, 160) &&
@@ -256,10 +270,12 @@ service cloud.firestore {
         'amountNaira', 'note', 'staffName', 'timestampMs', 'createdAt'
       ]) &&
       data.keys().hasOnly([
-        'templateId', 'customerId', 'customerName', 'type',
+        'templateId', 'businessId', 'branchId', 'customerId', 'customerName', 'type',
         'amountNaira', 'note', 'staffName', 'timestampMs', 'createdAt'
       ]) &&
       data.templateId in ['building_materials', 'pharmacy', 'beverage', 'fmcg'] &&
+      (!data.keys().hasAny(['businessId']) || boundedStr(data.businessId, 80)) &&
+      (!data.keys().hasAny(['branchId']) || boundedStr(data.branchId, 80)) &&
       nonEmptyStr(data.customerId, 80) &&
       nonEmptyStr(data.customerName, 140) &&
       data.type in ['CHARGE', 'REPAYMENT'] &&

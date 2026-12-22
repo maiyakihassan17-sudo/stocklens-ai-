@@ -2,6 +2,8 @@ package com.example.data
 
 import android.util.Log
 import com.example.data.local.AuditLogEntity
+import com.example.data.local.BranchEntity
+import com.example.data.local.BusinessEntity
 import com.example.data.local.CreditCustomerEntity
 import com.example.data.local.CreditTransactionEntity
 import com.example.data.local.IntakeRecordEntity
@@ -9,11 +11,13 @@ import com.example.data.local.SeedData
 import com.example.data.local.SkuEntity
 import com.example.data.local.StockLedgerEntity
 import com.example.data.local.StockLensDao
+import com.example.data.model.AuditChainStatus
 import com.example.data.model.ComplianceStatus
 import com.example.data.model.LedgerEventType
 import com.example.data.model.ManagerPermissions
 import com.example.data.model.PaymentMethod
 import com.example.data.model.UserRole
+import com.example.data.model.VerticalPack
 import com.example.data.remote.FirestoreSyncRepository
 import com.example.util.NairaFormatter
 import kotlinx.coroutines.CancellationException
@@ -42,77 +46,177 @@ class StockLensRepository(
             emit(_managerPermissions.value)
         }
 
-    fun observeSkus(templateId: String): Flow<List<SkuEntity>> = dao.observeSkus(templateId)
+    // Multi-business & branch registry
+    fun observeBusinesses(): Flow<List<BusinessEntity>> = dao.observeBusinesses()
 
-    fun observeLedger(templateId: String): Flow<List<StockLedgerEntity>> = dao.observeLedger(templateId)
+    fun observeAllBranches(): Flow<List<BranchEntity>> = dao.observeAllBranches()
 
-    fun observeAuditLogs(templateId: String): Flow<List<AuditLogEntity>> = dao.observeAuditLogs(templateId)
+    fun observeBranches(businessId: String): Flow<List<BranchEntity>> = dao.observeBranches(businessId)
 
-    fun observeIntakeRecords(templateId: String): Flow<List<IntakeRecordEntity>> =
-        dao.observeIntakeRecords(templateId)
+    suspend fun createBusinessWithPrimaryBranch(
+        name: String,
+        verticalPack: VerticalPack,
+        branchName: String,
+        areaOrCity: String,
+        bulkUnit: String,
+        retailUnit: String,
+        unitsPerBulk: Int,
+        gpsCoordinates: String
+    ): Pair<BusinessEntity, BranchEntity> {
+        val now = System.currentTimeMillis()
+        val bizId = "biz_${UUID.randomUUID().toString().take(8)}"
+        val brId = "br_${UUID.randomUUID().toString().take(8)}"
+        val cleanName = name.trim().take(80).ifBlank { verticalPack.displayName }
+        val cleanBranch = branchName.trim().take(80).ifBlank { "Main Depot" }
+        val cleanArea = areaOrCity.trim().take(80).ifBlank { "Lagos" }
+        val safeBulk = bulkUnit.trim().take(24).ifBlank { verticalPack.defaultBulkUnit }
+        val safeRetail = retailUnit.trim().take(24).ifBlank { verticalPack.defaultRetailUnit }
+        val safeRatio = unitsPerBulk.coerceIn(1, 10_000)
 
-    fun observeCreditCustomers(templateId: String): Flow<List<CreditCustomerEntity>> =
-        dao.observeCreditCustomers(templateId)
+        val business = BusinessEntity(
+            id = bizId,
+            name = cleanName,
+            verticalPackId = verticalPack.id,
+            templateId = verticalPack.templateCompat.id,
+            defaultBulkUnit = safeBulk,
+            defaultRetailUnit = safeRetail,
+            defaultUnitsPerBulk = safeRatio,
+            currencySymbol = "₦",
+            createdAtMs = now
+        )
+        val branch = BranchEntity(
+            id = brId,
+            businessId = bizId,
+            name = cleanBranch,
+            cityOrArea = cleanArea,
+            gpsCoordinates = gpsCoordinates.ifBlank { verticalPack.templateCompat.defaultGps },
+            isPrimary = true,
+            createdAtMs = now
+        )
+        dao.insertBusiness(business)
+        dao.insertBranch(branch)
+        return business to branch
+    }
 
-    fun observeCreditTransactions(templateId: String): Flow<List<CreditTransactionEntity>> =
-        dao.observeCreditTransactions(templateId)
+    suspend fun createBranch(
+        businessId: String,
+        name: String,
+        areaOrCity: String,
+        gpsCoordinates: String
+    ): BranchEntity {
+        val now = System.currentTimeMillis()
+        val branch = BranchEntity(
+            id = "br_${UUID.randomUUID().toString().take(8)}",
+            businessId = businessId,
+            name = name.trim().take(80).ifBlank { "Annex Branch" },
+            cityOrArea = areaOrCity.trim().take(80).ifBlank { "Lagos" },
+            gpsCoordinates = gpsCoordinates.ifBlank { "6.4698° N, 3.3568° E" },
+            isPrimary = false,
+            createdAtMs = now
+        )
+        dao.insertBranch(branch)
+        return branch
+    }
 
-    fun observePendingSyncCount(): Flow<Int> = dao.observePendingSyncCount()
+    // Strictly partitioned workspace streams (businessId + branchId)
+    fun observeSkus(businessId: String, branchId: String): Flow<List<SkuEntity>> =
+        dao.observeSkusByWorkspace(businessId, branchId)
 
-    fun observeRemoteSkus(templateId: String) = remote.observeSkus(templateId)
-    fun observeRemoteAudits(templateId: String) = remote.observeAuditLogs(templateId)
-    fun observeRemoteIntakes(templateId: String) = remote.observeIntakeRecords(templateId)
-    fun observeRemoteLedger(templateId: String) = remote.observeLedger(templateId)
-    fun observeRemoteCustomers(templateId: String) = remote.observeCreditCustomers(templateId)
-    fun observeRemoteCreditTxs(templateId: String) = remote.observeCreditTransactions(templateId)
+    fun observeLedger(businessId: String, branchId: String): Flow<List<StockLedgerEntity>> =
+        dao.observeLedgerByWorkspace(businessId, branchId)
 
-    suspend fun cacheRemoteSkus(items: List<SkuEntity>) {
+    fun observeAuditLogs(businessId: String, branchId: String): Flow<List<AuditLogEntity>> =
+        dao.observeAuditLogsByWorkspace(businessId, branchId)
+
+    fun observeIntakeRecords(businessId: String, branchId: String): Flow<List<IntakeRecordEntity>> =
+        dao.observeIntakeRecordsByWorkspace(businessId, branchId)
+
+    fun observeCreditCustomers(businessId: String, branchId: String): Flow<List<CreditCustomerEntity>> =
+        dao.observeCreditCustomersByWorkspace(businessId, branchId)
+
+    fun observeCreditTransactions(businessId: String, branchId: String): Flow<List<CreditTransactionEntity>> =
+        dao.observeCreditTransactionsByWorkspace(businessId, branchId)
+
+    fun observePendingSyncCount(businessId: String, branchId: String): Flow<Int> =
+        dao.observePendingSyncCountByWorkspace(businessId, branchId)
+
+    fun observeRemoteSkus(businessId: String, branchId: String) =
+        remote.observeSkus(businessId, branchId)
+
+    fun observeRemoteAudits(businessId: String, branchId: String) =
+        remote.observeAuditLogs(businessId, branchId)
+
+    fun observeRemoteIntakes(businessId: String, branchId: String) =
+        remote.observeIntakeRecords(businessId, branchId)
+
+    fun observeRemoteLedger(businessId: String, branchId: String) =
+        remote.observeLedger(businessId, branchId)
+
+    fun observeRemoteCustomers(businessId: String, branchId: String) =
+        remote.observeCreditCustomers(businessId, branchId)
+
+    fun observeRemoteCreditTxs(businessId: String, branchId: String) =
+        remote.observeCreditTransactions(businessId, branchId)
+
+    suspend fun cacheRemoteSkus(businessId: String, branchId: String, items: List<SkuEntity>) {
         if (items.isEmpty()) return
         val protectedIds = buildSet {
             synchronized(dirtySkuIds) { addAll(dirtySkuIds) }
-            dao.getUnsyncedAudits().forEach { add(it.skuId) }
-            dao.getUnsyncedIntakes().forEach { it.skuId?.let(::add) }
-            dao.getUnsyncedLedger().forEach { add(it.skuId) }
+            dao.getUnsyncedAuditsByWorkspace(businessId, branchId).forEach { add(it.skuId) }
+            dao.getUnsyncedIntakesByWorkspace(businessId, branchId).forEach { it.skuId?.let(::add) }
+            dao.getUnsyncedLedgerByWorkspace(businessId, branchId).forEach { add(it.skuId) }
         }
-        val safeItems = items.filter { it.id !in protectedIds }
+        val safeItems = items.filter {
+            it.businessId == businessId && it.branchId == branchId && it.id !in protectedIds
+        }
         if (safeItems.isNotEmpty()) dao.insertSkus(safeItems)
     }
 
-    suspend fun cacheRemoteAudits(items: List<AuditLogEntity>) {
+    suspend fun cacheRemoteAudits(businessId: String, branchId: String, items: List<AuditLogEntity>) {
         if (items.isEmpty()) return
-        val unsyncedIds = dao.getUnsyncedAudits().map { it.id }.toSet()
-        val safeItems = items.filter { it.id !in unsyncedIds }
+        val unsyncedIds = dao.getUnsyncedAuditsByWorkspace(businessId, branchId).map { it.id }.toSet()
+        val safeItems = items.filter {
+            it.businessId == businessId && it.branchId == branchId && it.id !in unsyncedIds
+        }
         if (safeItems.isNotEmpty()) dao.insertAuditLogs(safeItems)
     }
 
-    suspend fun cacheRemoteIntakes(items: List<IntakeRecordEntity>) {
+    suspend fun cacheRemoteIntakes(businessId: String, branchId: String, items: List<IntakeRecordEntity>) {
         if (items.isEmpty()) return
-        val unsyncedIds = dao.getUnsyncedIntakes().map { it.id }.toSet()
-        val safeItems = items.filter { it.id !in unsyncedIds }
+        val unsyncedIds = dao.getUnsyncedIntakesByWorkspace(businessId, branchId).map { it.id }.toSet()
+        val safeItems = items.filter {
+            it.businessId == businessId && it.branchId == branchId && it.id !in unsyncedIds
+        }
         if (safeItems.isNotEmpty()) dao.insertIntakeRecords(safeItems)
     }
 
-    suspend fun cacheRemoteLedger(items: List<StockLedgerEntity>) {
+    suspend fun cacheRemoteLedger(businessId: String, branchId: String, items: List<StockLedgerEntity>) {
         if (items.isEmpty()) return
-        val unsyncedIds = dao.getUnsyncedLedger().map { it.id }.toSet()
-        val safeItems = items.filter { it.id !in unsyncedIds }
+        val unsyncedIds = dao.getUnsyncedLedgerByWorkspace(businessId, branchId).map { it.id }.toSet()
+        val safeItems = items.filter {
+            it.businessId == businessId && it.branchId == branchId && it.id !in unsyncedIds
+        }
         if (safeItems.isNotEmpty()) dao.insertLedgerEntries(safeItems)
     }
 
-    suspend fun cacheRemoteCustomers(items: List<CreditCustomerEntity>) {
+    suspend fun cacheRemoteCustomers(businessId: String, branchId: String, items: List<CreditCustomerEntity>) {
         if (items.isEmpty()) return
         val protectedIds = buildSet {
             synchronized(dirtyCustomerIds) { addAll(dirtyCustomerIds) }
-            dao.getUnsyncedCreditTransactions().forEach { add(it.customerId) }
+            dao.getUnsyncedCreditTransactionsByWorkspace(businessId, branchId).forEach { add(it.customerId) }
         }
-        val safeItems = items.filter { it.id !in protectedIds }
+        val safeItems = items.filter {
+            it.businessId == businessId && it.branchId == branchId && it.id !in protectedIds
+        }
         if (safeItems.isNotEmpty()) dao.insertCreditCustomers(safeItems)
     }
 
-    suspend fun cacheRemoteCreditTxs(items: List<CreditTransactionEntity>) {
+    suspend fun cacheRemoteCreditTxs(businessId: String, branchId: String, items: List<CreditTransactionEntity>) {
         if (items.isEmpty()) return
-        val unsyncedIds = dao.getUnsyncedCreditTransactions().map { it.id }.toSet()
-        val safeItems = items.filter { it.id !in unsyncedIds }
+        val unsyncedIds = dao.getUnsyncedCreditTransactionsByWorkspace(businessId, branchId).map { it.id }.toSet()
+        val safeItems = items.filter {
+            it.businessId == businessId && it.branchId == branchId && it.id !in unsyncedIds
+        }
         if (safeItems.isNotEmpty()) dao.insertCreditTransactions(safeItems)
     }
 
@@ -122,8 +226,10 @@ class StockLensRepository(
 
     suspend fun ensureSeededAndInitialized(displayName: String, email: String) {
         val bundle = SeedData.create()
-        if (dao.countSkus() == 0) {
+        if (dao.countBusinesses() == 0 || dao.countSkus() == 0) {
             dao.resetAllWithSeed(
+                businesses = bundle.businesses,
+                branches = bundle.branches,
                 skus = bundle.skus,
                 ledger = bundle.ledger,
                 audits = bundle.audits,
@@ -138,6 +244,8 @@ class StockLensRepository(
     suspend fun resetDemoData(isOnline: Boolean) {
         val bundle = SeedData.create()
         dao.resetAllWithSeed(
+            businesses = bundle.businesses,
+            branches = bundle.branches,
             skus = bundle.skus,
             ledger = bundle.ledger,
             audits = bundle.audits,
@@ -145,6 +253,8 @@ class StockLensRepository(
             customers = bundle.customers,
             creditTxs = bundle.creditTxs
         )
+        dirtySkuIds.clear()
+        dirtyCustomerIds.clear()
         if (isOnline) {
             remote.resetEditableCatalogToSeed(bundle)
         }
@@ -172,11 +282,11 @@ class StockLensRepository(
         }
     }
 
-    suspend fun syncPendingQueue() {
-        val audits = dao.getUnsyncedAudits()
-        val intakes = dao.getUnsyncedIntakes()
-        val ledger = dao.getUnsyncedLedger()
-        val creditTxs = dao.getUnsyncedCreditTransactions()
+    suspend fun syncPendingQueue(businessId: String, branchId: String) {
+        val audits = dao.getUnsyncedAuditsByWorkspace(businessId, branchId)
+        val intakes = dao.getUnsyncedIntakesByWorkspace(businessId, branchId)
+        val ledger = dao.getUnsyncedLedgerByWorkspace(businessId, branchId)
+        val creditTxs = dao.getUnsyncedCreditTransactionsByWorkspace(businessId, branchId)
 
         val targetSkuIds = buildSet {
             synchronized(dirtySkuIds) { addAll(dirtySkuIds) }
@@ -189,8 +299,8 @@ class StockLensRepository(
             creditTxs.forEach { add(it.customerId) }
         }
 
-        val skus = dao.getAllSkusOnce().filter { it.id in targetSkuIds }
-        val customers = dao.getAllCreditCustomersOnce().filter { it.id in targetCustomerIds }
+        val skus = dao.getSkusOnceByWorkspace(businessId, branchId).filter { it.id in targetSkuIds }
+        val customers = dao.getCreditCustomersOnceByWorkspace(businessId, branchId).filter { it.id in targetCustomerIds }
 
         remote.flushPendingRecords(
             skus = skus,
@@ -209,6 +319,8 @@ class StockLensRepository(
     }
 
     suspend fun submitAudit(
+        businessId: String,
+        branchId: String,
         templateId: String,
         skuId: String,
         aiDetectedCount: Int,
@@ -217,14 +329,16 @@ class StockLensRepository(
         confidenceScore: Int,
         lightingFlag: Boolean,
         imageUriOrDrawable: String,
+        varianceReason: String,
+        voiceNoteOrEvidence: String,
         role: UserRole,
         staffDisplayName: String,
         gpsCoordinates: String,
         deviceId: String,
         isOnline: Boolean
     ): Result<AuditLogEntity> {
-        val sku = dao.getSkuById(skuId)
-            ?: return Result.failure(IllegalArgumentException("Selected SKU not found."))
+        val sku = dao.getSkuByIdInWorkspace(businessId, branchId, skuId)
+            ?: return Result.failure(IllegalArgumentException("Selected SKU not found in this branch."))
         if (confirmedPhysicalCount !in 0..1_000_000 || aiDetectedCount !in 0..1_000_000) {
             return Result.failure(IllegalArgumentException("Physical count must be between 0 and 1,000,000."))
         }
@@ -232,6 +346,10 @@ class StockLensRepository(
         val varianceUnits = confirmedPhysicalCount - sku.currentBookStock
         val varianceValue = varianceUnits * sku.costPriceNaira
         val effectiveStaff = staffDisplayName.ifBlank { role.staffName }
+        val cleanReason = varianceReason.trim().take(80)
+        val cleanEvidence = voiceNoteOrEvidence.trim().take(320)
+        val queuedChainStatus = AuditChainStatus.compute(varianceUnits, synced = false).label
+        val syncedChainStatus = AuditChainStatus.compute(varianceUnits, synced = true).label
 
         val audit = AuditLogEntity(
             id = "aud_${UUID.randomUUID().toString().take(8)}",
@@ -252,13 +370,19 @@ class StockLensRepository(
             gpsCoordinates = gpsCoordinates,
             deviceId = deviceId,
             timestampMs = now,
-            synced = false
+            synced = false,
+            businessId = businessId,
+            branchId = branchId,
+            varianceReason = cleanReason,
+            voiceNoteOrEvidence = cleanEvidence,
+            auditChainStatus = queuedChainStatus
         )
 
         val updatedSku = sku.copy(
             lastVerifiedCount = confirmedPhysicalCount,
             sampleDrawableKey = imageUriOrDrawable.ifBlank { sku.sampleDrawableKey }
         )
+        val reasonSuffix = if (cleanReason.isNotBlank()) " • Reason: $cleanReason" else ""
         val ledgerEntry = StockLedgerEntity(
             id = "led_${UUID.randomUUID().toString().take(8)}",
             templateId = templateId,
@@ -268,11 +392,13 @@ class StockLensRepository(
             deltaUnits = 0,
             balanceAfter = sku.currentBookStock,
             unitValueNaira = sku.costPriceNaira,
-            note = "Camera Audit: Verified $confirmedPhysicalCount ${sku.retailUnitName}(s) vs Book ${sku.currentBookStock} (Var: ${if (varianceUnits >= 0) "+$varianceUnits" else "$varianceUnits"})",
+            note = "Camera Audit: Verified $confirmedPhysicalCount ${sku.retailUnitName}(s) vs Book ${sku.currentBookStock} (Var: ${if (varianceUnits >= 0) "+$varianceUnits" else "$varianceUnits"})$reasonSuffix",
             staffName = effectiveStaff,
             staffRole = role.label,
             timestampMs = now,
-            synced = false
+            synced = false,
+            businessId = businessId,
+            branchId = branchId
         )
 
         dirtySkuIds.add(updatedSku.id)
@@ -282,11 +408,11 @@ class StockLensRepository(
 
         if (isOnline) {
             try {
-                remote.pushAudit(audit, updatedSku, ledgerEntry)
+                remote.pushAudit(audit.copy(auditChainStatus = syncedChainStatus), updatedSku, ledgerEntry)
                 dao.markAuditSynced(audit.id)
                 dao.markLedgerEntrySynced(ledgerEntry.id)
                 dirtySkuIds.remove(updatedSku.id)
-                return Result.success(audit.copy(synced = true))
+                return Result.success(audit.copy(synced = true, auditChainStatus = syncedChainStatus))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -297,6 +423,8 @@ class StockLensRepository(
     }
 
     suspend fun submitIntake(
+        businessId: String,
+        branchId: String,
         templateId: String,
         supplierName: String,
         waybillNumber: String,
@@ -327,14 +455,19 @@ class StockLensRepository(
             return Result.failure(IllegalArgumentException("Enter a valid Naira unit cost."))
         }
         val now = System.currentTimeMillis()
-        val sku = matchedSkuId?.let { dao.getSkuById(it) }
+        val sku = matchedSkuId?.let { dao.getSkuByIdInWorkspace(businessId, branchId, it) }
         if (sku != null && sku.currentBookStock.toLong() + quantityAdded.toLong() > 10_000_000L) {
             return Result.failure(IllegalArgumentException("Stock balance exceeds maximum trackable limit."))
         }
-        val prevCost = sku?.costPriceNaira ?: unitCostNaira
+        val effectiveCost = if (role == UserRole.ATTENDANT && sku != null && unitCostNaira <= 0.0) {
+            sku.costPriceNaira
+        } else {
+            unitCostNaira
+        }
+        val prevCost = sku?.costPriceNaira ?: effectiveCost
         val marginFloor = sku?.marginPercentFloor ?: 12.0
-        val recommendedSell = kotlin.math.ceil((unitCostNaira / (1.0 - marginFloor / 100.0)) / 50.0) * 50.0
-        val priceJumpPct = if (prevCost > 0.0) ((unitCostNaira - prevCost) / prevCost) * 100.0 else 0.0
+        val recommendedSell = kotlin.math.ceil((effectiveCost / (1.0 - marginFloor / 100.0)) / 50.0) * 50.0
+        val priceJumpPct = if (prevCost > 0.0) ((effectiveCost - prevCost) / prevCost) * 100.0 else 0.0
         val effectiveStaff = staffDisplayName.ifBlank { role.staffName }
         val cleanReceived = quantityAdded
         val cleanOrdered = orderedQuantity
@@ -351,7 +484,7 @@ class StockLensRepository(
             deliveredOnTime = deliveredOnTime,
             deliveryHours = deliveryHours.coerceIn(0, 720),
             invoiceMatched = invoiceMatched && cleanReceived == cleanOrdered,
-            unitCostNaira = unitCostNaira,
+            unitCostNaira = effectiveCost,
             previousCostNaira = prevCost,
             recommendedMinSellPriceNaira = recommendedSell,
             priceJumpPercent = priceJumpPct,
@@ -364,7 +497,9 @@ class StockLensRepository(
             nearExpiryFlag = nearExpiryFlag,
             staffName = effectiveStaff,
             timestampMs = now,
-            synced = false
+            synced = false,
+            businessId = businessId,
+            branchId = branchId
         )
 
         dao.insertIntakeRecord(record)
@@ -378,15 +513,17 @@ class StockLensRepository(
             } else {
                 sku.currentBookStock
             }
-            val newSelling = if (applyRecommendedSellPrice && recommendedSell > sku.sellingPriceNaira) {
+            val newSelling = if (role != UserRole.ATTENDANT && applyRecommendedSellPrice && recommendedSell > sku.sellingPriceNaira) {
                 recommendedSell
             } else {
                 sku.sellingPriceNaira
             }
+            val nextCost = if (role == UserRole.ATTENDANT) sku.costPriceNaira else effectiveCost
+            val nextPrevCost = if (role == UserRole.ATTENDANT) sku.previousCostPriceNaira else sku.costPriceNaira
             updatedSku = sku.copy(
                 currentBookStock = newBookStock,
-                previousCostPriceNaira = sku.costPriceNaira,
-                costPriceNaira = unitCostNaira,
+                previousCostPriceNaira = nextPrevCost,
+                costPriceNaira = nextCost,
                 sellingPriceNaira = newSelling,
                 expiryDateIso = expiryDateIso.trim().take(30).ifBlank { sku.expiryDateIso }
             )
@@ -402,12 +539,14 @@ class StockLensRepository(
                     eventType = LedgerEventType.INTAKE.name,
                     deltaUnits = cleanReceived,
                     balanceAfter = newBookStock,
-                    unitValueNaira = unitCostNaira,
+                    unitValueNaira = nextCost,
                     note = "Waybill ${record.waybillNumber} from ${record.supplierName} (+$cleanReceived ${sku.retailUnitName}s)",
                     staffName = effectiveStaff,
                     staffRole = role.label,
                     timestampMs = now,
-                    synced = false
+                    synced = false,
+                    businessId = businessId,
+                    branchId = branchId
                 )
                 dao.insertLedgerEntry(ledgerEntry)
             }
@@ -443,7 +582,9 @@ class StockLensRepository(
             synced = false
         )
         dao.insertIntakeRecord(updated)
-        val sku = intake.skuId?.let { dao.getSkuById(it) }
+        val sku = intake.skuId?.let {
+            dao.getSkuByIdInWorkspace(intake.businessId, intake.branchId, it)
+        }
         var updatedSku: SkuEntity? = null
         var ledgerEntry: StockLedgerEntity? = null
 
@@ -465,7 +606,9 @@ class StockLensRepository(
                 staffName = effectiveStaff,
                 staffRole = role.label,
                 timestampMs = System.currentTimeMillis(),
-                synced = false
+                synced = false,
+                businessId = intake.businessId,
+                branchId = intake.branchId
             )
             dao.insertLedgerEntry(ledgerEntry)
         }
@@ -484,9 +627,15 @@ class StockLensRepository(
         }
     }
 
-    suspend fun updateSkuSellingPrice(skuId: String, newSellingPrice: Double, isOnline: Boolean) {
+    suspend fun updateSkuSellingPrice(
+        businessId: String,
+        branchId: String,
+        skuId: String,
+        newSellingPrice: Double,
+        isOnline: Boolean
+    ) {
         if (!newSellingPrice.isFinite() || newSellingPrice <= 0.0) return
-        val sku = dao.getSkuById(skuId) ?: return
+        val sku = dao.getSkuByIdInWorkspace(businessId, branchId, skuId) ?: return
         val updated = sku.copy(sellingPriceNaira = newSellingPrice)
         dirtySkuIds.add(updated.id)
         dao.updateSku(updated)
@@ -519,7 +668,9 @@ class StockLensRepository(
                 staffName = "Store Owner",
                 staffRole = UserRole.OWNER.label,
                 timestampMs = System.currentTimeMillis(),
-                synced = false
+                synced = false,
+                businessId = sku.businessId,
+                branchId = sku.branchId
             ).also { dao.insertLedgerEntry(it) }
         } else {
             null
@@ -538,6 +689,8 @@ class StockLensRepository(
     }
 
     suspend fun submitBuyerReservation(
+        businessId: String,
+        branchId: String,
         templateId: String,
         skuId: String,
         quantity: Int,
@@ -545,8 +698,8 @@ class StockLensRepository(
         staffRef: String,
         isOnline: Boolean
     ): Result<StockLedgerEntity> {
-        val sku = dao.getSkuById(skuId)
-            ?: return Result.failure(IllegalArgumentException("Product not found"))
+        val sku = dao.getSkuByIdInWorkspace(businessId, branchId, skuId)
+            ?: return Result.failure(IllegalArgumentException("Product not found in this branch"))
         if (quantity !in 1..100_000) {
             return Result.failure(IllegalArgumentException("Order quantity must be between 1 and 100,000"))
         }
@@ -577,7 +730,9 @@ class StockLensRepository(
             staffName = "AI Shop ($cleanRef)",
             staffRole = "Buyer Shop",
             timestampMs = now,
-            synced = false
+            synced = false,
+            businessId = businessId,
+            branchId = branchId
         )
         dao.insertLedgerEntry(entry)
 
@@ -597,6 +752,8 @@ class StockLensRepository(
     }
 
     suspend fun submitSale(
+        businessId: String,
+        branchId: String,
         templateId: String,
         skuId: String,
         inputQuantity: Int,
@@ -607,8 +764,8 @@ class StockLensRepository(
         staffDisplayName: String,
         isOnline: Boolean
     ): Result<StockLedgerEntity> {
-        val sku = dao.getSkuById(skuId)
-            ?: return Result.failure(IllegalArgumentException("SKU not found"))
+        val sku = dao.getSkuByIdInWorkspace(businessId, branchId, skuId)
+            ?: return Result.failure(IllegalArgumentException("SKU not found in this branch"))
         if (inputQuantity !in 1..100_000) {
             return Result.failure(IllegalArgumentException("Quantity must be between 1 and 100,000"))
         }
@@ -641,7 +798,7 @@ class StockLensRepository(
         }
 
         val customer = if (paymentMethod == PaymentMethod.ON_CREDIT && creditCustomerId != null) {
-            dao.getCreditCustomerById(creditCustomerId)
+            dao.getCreditCustomerByIdInWorkspace(businessId, branchId, creditCustomerId)
         } else null
 
         if (paymentMethod == PaymentMethod.ON_CREDIT) {
@@ -682,7 +839,9 @@ class StockLensRepository(
             staffName = effectiveStaff,
             staffRole = role.label,
             timestampMs = now,
-            synced = false
+            synced = false,
+            businessId = businessId,
+            branchId = branchId
         )
         dao.insertLedgerEntry(entry)
 
@@ -706,7 +865,9 @@ class StockLensRepository(
                 note = "$inputQuantity $unitLabel ${sku.name}",
                 staffName = effectiveStaff,
                 timestampMs = now,
-                synced = false
+                synced = false,
+                businessId = businessId,
+                branchId = branchId
             )
             dao.insertCreditTransaction(creditTx)
         }
@@ -730,6 +891,8 @@ class StockLensRepository(
     }
 
     suspend fun recordCreditRepayment(
+        businessId: String,
+        branchId: String,
         templateId: String,
         customerId: String,
         amountNaira: Double,
@@ -737,8 +900,8 @@ class StockLensRepository(
         staffDisplayName: String,
         isOnline: Boolean
     ): Result<Unit> {
-        val customer = dao.getCreditCustomerById(customerId)
-            ?: return Result.failure(IllegalArgumentException("Customer not found"))
+        val customer = dao.getCreditCustomerByIdInWorkspace(businessId, branchId, customerId)
+            ?: return Result.failure(IllegalArgumentException("Customer not found in this branch"))
         if (!amountNaira.isFinite() || amountNaira <= 0.0) {
             return Result.failure(IllegalArgumentException("Enter a valid repayment amount"))
         }
@@ -764,7 +927,9 @@ class StockLensRepository(
             note = "Credit repayment received (${role.label})",
             staffName = effectiveStaff,
             timestampMs = now,
-            synced = false
+            synced = false,
+            businessId = businessId,
+            branchId = branchId
         )
 
         dirtyCustomerIds.add(updatedCustomer.id)

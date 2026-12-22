@@ -21,59 +21,95 @@ class OwnerPinManager internal constructor(
     private val failedAttemptsByUid = mutableMapOf<String, Int>()
     private val lockedUntilByUid = mutableMapOf<String, Long>()
 
-    fun hasPin(userId: String): Boolean {
-        val salt = prefs.getString(saltKey(userId), null)
-        val hash = prefs.getString(hashKey(userId), null)
-        return !salt.isNullOrBlank() && !hash.isNullOrBlank()
+    fun hasPin(userId: String): Boolean = hasPin(userId, DEFAULT_SCOPE)
+
+    fun hasPin(userId: String, businessId: String): Boolean {
+        val scope = scopeKey(userId, businessId)
+        val salt = prefs.getString(saltKey(scope), null)
+        val hash = prefs.getString(hashKey(scope), null)
+        if (!salt.isNullOrBlank() && !hash.isNullOrBlank()) return true
+        // Fallback only for default workspace if legacy uid-only PIN exists
+        if (businessId == DEFAULT_SCOPE) {
+            val legSalt = prefs.getString(saltKey(sanitize(userId)), null)
+            val legHash = prefs.getString(hashKey(sanitize(userId)), null)
+            return !legSalt.isNullOrBlank() && !legHash.isNullOrBlank()
+        }
+        return false
     }
 
     fun isValidPinFormat(pin: String): Boolean {
         return pin.length in MIN_PIN_LEN..MAX_PIN_LEN && pin.all { it.isDigit() }
     }
 
-    fun setPin(userId: String, pin: String): Boolean {
+    fun setPin(userId: String, pin: String): Boolean = setPin(userId, DEFAULT_SCOPE, pin)
+
+    fun setPin(userId: String, businessId: String, pin: String): Boolean {
         if (!isValidPinFormat(pin) || userId.isBlank()) return false
+        val scope = scopeKey(userId, businessId)
         val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
         val derived = deriveHash(pin, salt)
         prefs.edit()
-            .putString(saltKey(userId), encodeHex(salt))
-            .putString(hashKey(userId), encodeHex(derived))
+            .putString(saltKey(scope), encodeHex(salt))
+            .putString(hashKey(scope), encodeHex(derived))
             .apply()
-        failedAttemptsByUid.remove(userId)
-        lockedUntilByUid.remove(userId)
+        failedAttemptsByUid.remove(scope)
+        lockedUntilByUid.remove(scope)
         return true
     }
 
-    fun remainingLockoutSeconds(userId: String, nowMs: Long = System.currentTimeMillis()): Int {
-        val until = lockedUntilByUid[userId] ?: return 0
+    fun remainingLockoutSeconds(userId: String, nowMs: Long = System.currentTimeMillis()): Int =
+        remainingLockoutSeconds(userId, DEFAULT_SCOPE, nowMs)
+
+    fun remainingLockoutSeconds(
+        userId: String,
+        businessId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): Int {
+        val scope = scopeKey(userId, businessId)
+        val until = lockedUntilByUid[scope] ?: return 0
         val remaining = until - nowMs
         if (remaining <= 0L) {
-            lockedUntilByUid.remove(userId)
+            lockedUntilByUid.remove(scope)
             return 0
         }
         return ((remaining + 999L) / 1000L).toInt()
     }
 
-    fun verifyPin(userId: String, pin: String, nowMs: Long = System.currentTimeMillis()): VerifyResult {
-        if (remainingLockoutSeconds(userId, nowMs) > 0) {
-            return VerifyResult.LockedOut(remainingLockoutSeconds(userId, nowMs))
+    fun verifyPin(userId: String, pin: String, nowMs: Long = System.currentTimeMillis()): VerifyResult =
+        verifyPin(userId, DEFAULT_SCOPE, pin, nowMs)
+
+    fun verifyPin(
+        userId: String,
+        businessId: String,
+        pin: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): VerifyResult {
+        val scope = scopeKey(userId, businessId)
+        if (remainingLockoutSeconds(userId, businessId, nowMs) > 0) {
+            return VerifyResult.LockedOut(remainingLockoutSeconds(userId, businessId, nowMs))
         }
         if (!isValidPinFormat(pin)) {
-            return recordFailure(userId, nowMs)
+            return recordFailure(scope, nowMs)
         }
-        val saltHex = prefs.getString(saltKey(userId), null) ?: return VerifyResult.NotConfigured
-        val hashHex = prefs.getString(hashKey(userId), null) ?: return VerifyResult.NotConfigured
+        var saltHex = prefs.getString(saltKey(scope), null)
+        var hashHex = prefs.getString(hashKey(scope), null)
+        if ((saltHex == null || hashHex == null) && businessId == DEFAULT_SCOPE) {
+            saltHex = prefs.getString(saltKey(sanitize(userId)), null)
+            hashHex = prefs.getString(hashKey(sanitize(userId)), null)
+        }
+        val finalSaltHex = saltHex ?: return VerifyResult.NotConfigured
+        val finalHashHex = hashHex ?: return VerifyResult.NotConfigured
 
-        val salt = decodeHex(saltHex) ?: return VerifyResult.NotConfigured
-        val expectedHash = decodeHex(hashHex) ?: return VerifyResult.NotConfigured
+        val salt = decodeHex(finalSaltHex) ?: return VerifyResult.NotConfigured
+        val expectedHash = decodeHex(finalHashHex) ?: return VerifyResult.NotConfigured
 
         val actualHash = deriveHash(pin, salt)
         return if (MessageDigest.isEqual(expectedHash, actualHash)) {
-            failedAttemptsByUid.remove(userId)
-            lockedUntilByUid.remove(userId)
+            failedAttemptsByUid.remove(scope)
+            lockedUntilByUid.remove(scope)
             VerifyResult.Success
         } else {
-            recordFailure(userId, nowMs)
+            recordFailure(scope, nowMs)
         }
     }
 
@@ -89,12 +125,12 @@ class OwnerPinManager internal constructor(
         }.getOrNull()
     }
 
-    private fun recordFailure(userId: String, nowMs: Long): VerifyResult {
-        val attempts = (failedAttemptsByUid[userId] ?: 0) + 1
-        failedAttemptsByUid[userId] = attempts
+    private fun recordFailure(scope: String, nowMs: Long): VerifyResult {
+        val attempts = (failedAttemptsByUid[scope] ?: 0) + 1
+        failedAttemptsByUid[scope] = attempts
         return if (attempts >= MAX_ATTEMPTS) {
-            lockedUntilByUid[userId] = nowMs + LOCKOUT_MS
-            failedAttemptsByUid[userId] = 0
+            lockedUntilByUid[scope] = nowMs + LOCKOUT_MS
+            failedAttemptsByUid[scope] = 0
             VerifyResult.LockedOut((LOCKOUT_MS / 1000L).toInt())
         } else {
             VerifyResult.Invalid(attemptsRemaining = MAX_ATTEMPTS - attempts)
@@ -110,8 +146,14 @@ class OwnerPinManager internal constructor(
         }
     }
 
-    private fun saltKey(userId: String) = "pin_salt_$userId"
-    private fun hashKey(userId: String) = "pin_hash_$userId"
+    private fun sanitize(raw: String): String =
+        raw.trim().replace(Regex("[^a-zA-Z0-9_-]"), "_")
+
+    private fun scopeKey(userId: String, businessId: String): String =
+        "${sanitize(userId)}__${sanitize(businessId.ifBlank { DEFAULT_SCOPE })}"
+
+    private fun saltKey(scope: String) = "pin_salt_$scope"
+    private fun hashKey(scope: String) = "pin_hash_$scope"
 
     sealed interface VerifyResult {
         data object Success : VerifyResult
@@ -130,5 +172,6 @@ class OwnerPinManager internal constructor(
         private const val MAX_PIN_LEN = 6
         private const val MAX_ATTEMPTS = 5
         private const val LOCKOUT_MS = 30_000L
+        const val DEFAULT_SCOPE = "biz_building"
     }
 }

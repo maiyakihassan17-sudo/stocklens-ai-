@@ -58,9 +58,8 @@ class FirestoreSyncRepository(
         throw error
     }
 
-    fun observeSkus(templateId: String): Flow<List<SkuEntity>> = callbackFlow {
+    fun observeSkus(businessId: String, branchId: String): Flow<List<SkuEntity>> = callbackFlow {
         val registration = skusCol
-            .whereEqualTo("templateId", templateId)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     close(error)
@@ -71,7 +70,9 @@ class FirestoreSyncRepository(
                         FirestoreSku::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )?.toEntity()
-                }.orEmpty().sortedBy { it.name }
+                }.orEmpty()
+                    .filter { it.businessId == businessId && it.branchId == branchId }
+                    .sortedBy { it.name }
                 trySend(list)
             }
         awaitClose { registration.remove() }
@@ -83,9 +84,8 @@ class FirestoreSyncRepository(
         throw error
     }
 
-    fun observeAuditLogs(templateId: String): Flow<List<AuditLogEntity>> = callbackFlow {
+    fun observeAuditLogs(businessId: String, branchId: String): Flow<List<AuditLogEntity>> = callbackFlow {
         val registration = auditsCol
-            .whereEqualTo("templateId", templateId)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     close(error)
@@ -96,7 +96,10 @@ class FirestoreSyncRepository(
                         FirestoreAuditLog::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )?.toEntity()
-                }.orEmpty().sortedByDescending { it.timestampMs }.take(80)
+                }.orEmpty()
+                    .filter { it.businessId == businessId && it.branchId == branchId }
+                    .sortedByDescending { it.timestampMs }
+                    .take(80)
                 trySend(list)
             }
         awaitClose { registration.remove() }
@@ -108,9 +111,8 @@ class FirestoreSyncRepository(
         throw error
     }
 
-    fun observeIntakeRecords(templateId: String): Flow<List<IntakeRecordEntity>> = callbackFlow {
+    fun observeIntakeRecords(businessId: String, branchId: String): Flow<List<IntakeRecordEntity>> = callbackFlow {
         val registration = intakesCol
-            .whereEqualTo("templateId", templateId)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     close(error)
@@ -121,7 +123,10 @@ class FirestoreSyncRepository(
                         FirestoreIntakeRecord::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )?.toEntity()
-                }.orEmpty().sortedByDescending { it.timestampMs }.take(80)
+                }.orEmpty()
+                    .filter { it.businessId == businessId && it.branchId == branchId }
+                    .sortedByDescending { it.timestampMs }
+                    .take(80)
                 trySend(list)
             }
         awaitClose { registration.remove() }
@@ -133,9 +138,8 @@ class FirestoreSyncRepository(
         throw error
     }
 
-    fun observeLedger(templateId: String): Flow<List<StockLedgerEntity>> = callbackFlow {
+    fun observeLedger(businessId: String, branchId: String): Flow<List<StockLedgerEntity>> = callbackFlow {
         val registration = ledgerCol
-            .whereEqualTo("templateId", templateId)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     close(error)
@@ -146,7 +150,10 @@ class FirestoreSyncRepository(
                         FirestoreStockLedgerEntry::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )?.toEntity()
-                }.orEmpty().sortedByDescending { it.timestampMs }.take(100)
+                }.orEmpty()
+                    .filter { it.businessId == businessId && it.branchId == branchId }
+                    .sortedByDescending { it.timestampMs }
+                    .take(120)
                 trySend(list)
             }
         awaitClose { registration.remove() }
@@ -158,9 +165,8 @@ class FirestoreSyncRepository(
         throw error
     }
 
-    fun observeCreditCustomers(templateId: String): Flow<List<CreditCustomerEntity>> = callbackFlow {
+    fun observeCreditCustomers(businessId: String, branchId: String): Flow<List<CreditCustomerEntity>> = callbackFlow {
         val registration = customersCol
-            .whereEqualTo("templateId", templateId)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     close(error)
@@ -171,7 +177,9 @@ class FirestoreSyncRepository(
                         FirestoreCreditCustomer::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )?.toEntity()
-                }.orEmpty().sortedByDescending { it.outstandingBalanceNaira }
+                }.orEmpty()
+                    .filter { it.businessId == businessId && it.branchId == branchId }
+                    .sortedByDescending { it.outstandingBalanceNaira }
                 trySend(list)
             }
         awaitClose { registration.remove() }
@@ -183,9 +191,8 @@ class FirestoreSyncRepository(
         throw error
     }
 
-    fun observeCreditTransactions(templateId: String): Flow<List<CreditTransactionEntity>> = callbackFlow {
+    fun observeCreditTransactions(businessId: String, branchId: String): Flow<List<CreditTransactionEntity>> = callbackFlow {
         val registration = creditTxsCol
-            .whereEqualTo("templateId", templateId)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     close(error)
@@ -196,7 +203,10 @@ class FirestoreSyncRepository(
                         FirestoreCreditTransaction::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )?.toEntity()
-                }.orEmpty().sortedByDescending { it.timestampMs }.take(60)
+                }.orEmpty()
+                    .filter { it.businessId == businessId && it.branchId == branchId }
+                    .sortedByDescending { it.timestampMs }
+                    .take(60)
                 trySend(list)
             }
         awaitClose { registration.remove() }

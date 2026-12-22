@@ -22,15 +22,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PriceChange
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -142,9 +142,10 @@ fun IntakeTriageScreen(
     onClearSupplierAiEval: () -> Unit
 ) {
     val context = LocalContext.current
-    val canUpdatePrices = role == UserRole.OWNER || permissions.allowPriceUpdates
-    val canReleaseQuarantine = role == UserRole.OWNER || permissions.allowQuarantineOverride
-    val canSeeFinancials = role == UserRole.OWNER || permissions.viewFinancialValues
+    val isAttendantBlind = role == UserRole.ATTENDANT
+    val canUpdatePrices = role == UserRole.OWNER || (role == UserRole.MANAGER && permissions.allowPriceUpdates)
+    val canReleaseQuarantine = role == UserRole.OWNER || (role == UserRole.MANAGER && permissions.allowQuarantineOverride)
+    val canSeeFinancials = role == UserRole.OWNER || (role == UserRole.MANAGER && permissions.viewFinancialValues)
 
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var matchedSku by remember(skus) { mutableStateOf(skus.firstOrNull()) }
@@ -272,7 +273,7 @@ fun IntakeTriageScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = CobaltPrimary, contentColor = PureWhite),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (isPharmaOrFood) "Open NAFDAC Portal" else "Open SON Portal")
                 }
@@ -382,8 +383,12 @@ fun IntakeTriageScreen(
     ) {
         item {
             CameraOrUploadCaptureCard(
-                title = "Supplier Waybill & Label Scan",
-                subtitle = "Extract quantities, unit cost, and NAFDAC/SON details from delivery notes",
+                title = if (isAttendantBlind) "Blind Waybill Intake (Qty Only)" else "Supplier Waybill & Label Scan",
+                subtitle = if (isAttendantBlind) {
+                    "Log physical delivery counts cleanly. Unit costs and prices remain hidden."
+                } else {
+                    "Extract quantities, unit cost, and NAFDAC/SON details from delivery notes"
+                },
                 capturedBitmap = capturedBitmap,
                 sampleButtons = listOf("Supplier Waybill" to R.drawable.img_sample_waybill),
                 onBitmapCaptured = { bmp, _ -> capturedBitmap = bmp },
@@ -483,7 +488,7 @@ fun IntakeTriageScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = OnCrimsonContainer)
+                            Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, tint = OnCrimsonContainer)
                             Text(
                                 text = "Supplier Price Increase Alert",
                                 style = MaterialTheme.typography.titleSmall,
@@ -637,11 +642,21 @@ fun IntakeTriageScreen(
                         ) {
                             skus.forEach { sku ->
                                 DropdownMenuItem(
-                                    text = { Text("${sku.name} (Prev Cost: ${NairaFormatter.format(sku.costPriceNaira)})") },
+                                    text = {
+                                        Text(
+                                            if (canSeeFinancials) {
+                                                "${sku.name} (Prev Cost: ${NairaFormatter.format(sku.costPriceNaira)})"
+                                            } else {
+                                                "${sku.name} (${sku.retailUnitName})"
+                                            }
+                                        )
+                                    },
                                     onClick = {
                                         matchedSku = sku
                                         if (itemDescription.isBlank()) itemDescription = sku.name
-                                        if (unitCostText.isBlank()) unitCostText = sku.costPriceNaira.toInt().toString()
+                                        if (canSeeFinancials && unitCostText.isBlank()) {
+                                            unitCostText = sku.costPriceNaira.toInt().toString()
+                                        }
                                         skuDropdownOpen = false
                                     }
                                 )
@@ -709,16 +724,18 @@ fun IntakeTriageScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = unitCostText,
-                            onValueChange = { unitCostText = it.filter { c -> c.isDigit() || c == '.' }.take(12) },
-                            label = { Text("Unit Cost (₦)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1.2f)
-                                .testTag("intake_cost_input")
-                        )
+                        if (canSeeFinancials) {
+                            OutlinedTextField(
+                                value = unitCostText,
+                                onValueChange = { unitCostText = it.filter { c -> c.isDigit() || c == '.' }.take(12) },
+                                label = { Text("Unit Cost (₦)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .testTag("intake_cost_input")
+                            )
+                        }
                         OutlinedTextField(
                             value = deliveryHoursText,
                             onValueChange = { deliveryHoursText = it.filter { c -> c.isDigit() }.take(3) },

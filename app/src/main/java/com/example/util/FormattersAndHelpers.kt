@@ -35,7 +35,9 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 object NairaFormatter {
-    private val integerFormatter: NumberFormat = NumberFormat.getNumberInstance(Locale("en", "NG")).apply {
+    private val integerFormatter: NumberFormat = NumberFormat.getNumberInstance(
+        Locale.Builder().setLanguage("en").setRegion("NG").build()
+    ).apply {
         maximumFractionDigits = 0
         minimumFractionDigits = 0
     }

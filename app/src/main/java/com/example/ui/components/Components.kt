@@ -239,6 +239,9 @@ fun StockLensTopChrome(
     activePlanLabel: String,
     hasOwnerPin: Boolean,
     selectedTemplate: IndustryTemplate,
+    activeBusinessName: String = selectedTemplate.depotName,
+    activeBranchName: String = "",
+    activeVerticalShortName: String = selectedTemplate.shortName,
     syncStatus: SyncStatusState,
     canUseVoice: Boolean,
     onSelectRole: (UserRole) -> Unit,
@@ -250,12 +253,12 @@ fun StockLensTopChrome(
     onOpenPlans: () -> Unit,
     onBackToOverview: () -> Unit,
     onSelectTemplate: (IndustryTemplate) -> Unit,
+    onOpenWorkspaceSwitcher: () -> Unit = {},
     onSyncClick: () -> Unit,
     onToggleOfflineSim: () -> Unit,
     onResetDemo: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    var templateMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var showRoleMenuForAttendant by remember { mutableStateOf(false) }
@@ -425,7 +428,11 @@ fun StockLensTopChrome(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = selectedTemplate.depotName,
+                                        text = if (activeBranchName.isNotBlank()) {
+                                            "$activeBusinessName · $activeBranchName"
+                                        } else {
+                                            activeBusinessName
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = InkSecondary,
                                         maxLines = 1,
@@ -532,59 +539,56 @@ fun StockLensTopChrome(
                                 )
                             }
                         } else {
-                            // Owner & Manager Overview Header
+                            // Owner & Manager Overview Header — Compact Business + Branch + Sync Switcher
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    onClick = onOpenWorkspaceSwitcher,
+                                    color = Color.Transparent,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("template_dropdown_button")
+                                ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { templateMenuOpen = true }
-                                            .padding(vertical = 4.dp, horizontal = 2.dp)
-                                            .testTag("template_dropdown_button")
+                                        modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp)
                                     ) {
-                                        Text(
-                                            text = selectedTemplate.depotName,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = InkPrimary,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Filled.ArrowDropDown,
-                                            contentDescription = "Switch store template",
-                                            tint = InkSecondary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    DropdownMenu(
-                                        expanded = templateMenuOpen,
-                                        onDismissRequest = { templateMenuOpen = false }
-                                    ) {
-                                        IndustryTemplate.entries.forEach { tpl ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Column {
-                                                        Text(tpl.displayName, fontWeight = FontWeight.SemiBold)
-                                                        Text(
-                                                            tpl.depotName,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = InkSecondary
-                                                        )
-                                                    }
+                                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = activeBusinessName,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = InkPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false)
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Filled.ArrowDropDown,
+                                                    contentDescription = "Switch business or branch",
+                                                    tint = InkSecondary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = if (activeBranchName.isNotBlank()) {
+                                                    "$activeBranchName · $activeVerticalShortName"
+                                                } else {
+                                                    activeVerticalShortName
                                                 },
-                                                onClick = {
-                                                    templateMenuOpen = false
-                                                    onSelectTemplate(tpl)
-                                                },
-                                                modifier = Modifier.testTag("template_chip_${tpl.id}")
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = InkSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }

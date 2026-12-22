@@ -26,12 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.AuditLogEntity
 import com.example.data.local.SkuEntity
 import com.example.data.local.StockLedgerEntity
+import com.example.data.model.AuditChainStatus
 import com.example.data.model.LedgerEventType
 import com.example.data.model.ManagerPermissions
 import com.example.data.model.UserRole
@@ -82,12 +85,15 @@ import com.example.ui.theme.OnCrimsonContainer
 import com.example.ui.theme.OnEmeraldContainer
 import com.example.ui.theme.OnWarningContainer
 import com.example.ui.theme.PureWhite
+import com.example.ui.theme.SurfaceLow
 import com.example.ui.theme.WarningContainer
 import com.example.ui.theme.WarningGold
 import com.example.ui.viewmodel.DashboardMetrics
+import com.example.ui.viewmodel.SyncStatusState
 import com.example.util.NairaFormatter
 import com.example.util.ShareHelper
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.abs
 
 @Composable
@@ -106,9 +112,11 @@ fun DashboardScreen(
     ) -> String,
     onNavigateToScan: () -> Unit,
     onNavigateToCounter: (initialAction: String?) -> Unit,
+    onNavigateToIntake: () -> Unit = {},
     onOpenStorefront: () -> Unit,
     onOpenVoice: () -> Unit,
-    onCopiedToast: (String) -> Unit
+    onCopiedToast: (String) -> Unit,
+    syncStatus: SyncStatusState = SyncStatusState()
 ) {
     val context = LocalContext.current
     var showAllAudits by remember { mutableStateOf(false) }
@@ -121,6 +129,7 @@ fun DashboardScreen(
             ledgerEntries = ledgerEntries,
             onNavigateToScan = onNavigateToScan,
             onNavigateToCounter = onNavigateToCounter,
+            onNavigateToIntake = onNavigateToIntake,
             onOpenVoice = onOpenVoice
         )
         return
@@ -210,6 +219,73 @@ fun DashboardScreen(
                             else -> "Needs physical recount"
                         },
                         subtitleColor = if (hasVariances) CrimsonAlert else InkSecondary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
+
+                // YC-grade Operational Health & Exception Strip (Owner / Manager)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ExceptionMiniCard(
+                        label = "Variance Rate",
+                        value = "${String.format(Locale.US, "%.1f", metrics.varianceRatePercent)}%",
+                        detail = "${metrics.activeVarianceCount}/${skus.size} SKUs",
+                        isAlert = metrics.varianceRatePercent >= 15.0,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    ExceptionMiniCard(
+                        label = "Overdue Credit",
+                        value = if (canSeeFinancials) {
+                            NairaFormatter.formatCompact(metrics.overdueCreditNaira)
+                        } else {
+                            "${metrics.overdueCreditCount} Accts"
+                        },
+                        detail = if (metrics.overdueCreditCount > 0) {
+                            "${metrics.overdueCreditCount} > 14d"
+                        } else {
+                            "Current"
+                        },
+                        isAlert = metrics.overdueCreditCount > 0,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val syncLagText = when {
+                        !syncStatus.effectiveOnline -> "Offline"
+                        syncStatus.pendingCount > 0 -> "${syncStatus.pendingCount} Queued"
+                        syncStatus.lastSyncedAtMs != null -> NairaFormatter.formatRelativeTime(syncStatus.lastSyncedAtMs)
+                        else -> "Synced"
+                    }
+                    ExceptionMiniCard(
+                        label = "Sync Lag",
+                        value = syncLagText,
+                        detail = if (syncStatus.pendingCount > 0) "Tap pill to sync" else "Up to date",
+                        isAlert = !syncStatus.effectiveOnline || syncStatus.pendingCount > 0,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    ExceptionMiniCard(
+                        label = "Trust Exceptions",
+                        value = "${metrics.trustExceptionsCount}",
+                        detail = "${metrics.quarantinedCount} held · ${metrics.lowVisibilityAuditsCount} low-vis",
+                        isAlert = metrics.trustExceptionsCount > 0,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -535,6 +611,7 @@ private fun AttendantHomeDashboard(
     ledgerEntries: List<StockLedgerEntity>,
     onNavigateToScan: () -> Unit,
     onNavigateToCounter: (initialAction: String?) -> Unit,
+    onNavigateToIntake: () -> Unit,
     onOpenVoice: () -> Unit
 ) {
     val todayStartMs = remember {
@@ -607,6 +684,15 @@ private fun AttendantHomeDashboard(
                     iconTint = CobaltPrimary,
                     onClick = onNavigateToScan,
                     testTag = "attendant_action_scan_stock"
+                )
+                AttendantActionTile(
+                    title = "Receive Intake (Blind Count)",
+                    subtitle = "Log delivery quantities without cost prices",
+                    icon = Icons.Filled.DocumentScanner,
+                    iconBoxColor = EmeraldContainer,
+                    iconTint = OnEmeraldContainer,
+                    onClick = onNavigateToIntake,
+                    testTag = "attendant_action_receive_intake"
                 )
                 AttendantActionTile(
                     title = "Record Sale or Credit",
@@ -821,10 +907,67 @@ private fun AttendantActionTile(
 }
 
 @Composable
+private fun ExceptionMiniCard(
+    label: String,
+    value: String,
+    detail: String,
+    isAlert: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = PureWhite,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, if (isAlert) WarningGold.copy(alpha = 0.45f) else HairlineOutline),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (isAlert) CrimsonAlert else InkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun AuditGroupRow(audit: AuditLogEntity, showFinancials: Boolean) {
     val isMatch = audit.varianceUnits == 0
-    val badgeBg = if (isMatch) EmeraldContainer else CrimsonContainer
-    val badgeFg = if (isMatch) OnEmeraldContainer else OnCrimsonContainer
+    val chainStatus = AuditChainStatus.fromLabel(
+        audit.auditChainStatus.ifBlank {
+            AuditChainStatus.compute(audit.varianceUnits, audit.synced).label
+        }
+    )
+    val badgeBg = when (chainStatus) {
+        AuditChainStatus.VERIFIED -> EmeraldContainer
+        AuditChainStatus.VARIANCE_FLAGGED -> CrimsonContainer
+        AuditChainStatus.QUEUED -> WarningContainer
+    }
+    val badgeFg = when (chainStatus) {
+        AuditChainStatus.VERIFIED -> OnEmeraldContainer
+        AuditChainStatus.VARIANCE_FLAGGED -> OnCrimsonContainer
+        AuditChainStatus.QUEUED -> OnWarningContainer
+    }
     val varianceLabel = when {
         audit.varianceUnits == 0 -> "Matched"
         audit.varianceUnits > 0 -> "+${audit.varianceUnits} Units"
@@ -872,7 +1015,7 @@ private fun AuditGroupRow(audit: AuditLogEntity, showFinancials: Boolean) {
                     shape = CircleShape
                 ) {
                     Text(
-                        text = varianceLabel,
+                        text = chainStatus.label,
                         style = MaterialTheme.typography.labelSmall,
                         color = badgeFg,
                         maxLines = 1,
@@ -883,27 +1026,68 @@ private fun AuditGroupRow(audit: AuditLogEntity, showFinancials: Boolean) {
             }
 
             val valueDetail = if (!isMatch && showFinancials) {
-                "Book: ${audit.bookStockAtAudit} · Counted: ${audit.confirmedPhysicalCount} · ${NairaFormatter.format(audit.varianceValueNaira)}"
+                "$varianceLabel · Book ${audit.bookStockAtAudit} vs ${audit.confirmedPhysicalCount} · ${NairaFormatter.format(audit.varianceValueNaira)}"
             } else {
-                "Book: ${audit.bookStockAtAudit} · Counted: ${audit.confirmedPhysicalCount}"
+                "$varianceLabel · Book ${audit.bookStockAtAudit} vs ${audit.confirmedPhysicalCount}"
             }
             Text(
                 text = valueDetail,
                 style = MaterialTheme.typography.bodyMedium,
-                color = InkPrimary,
+                color = if (isMatch) InkPrimary else CrimsonAlert,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
+            if (audit.varianceReason.isNotBlank() || audit.voiceNoteOrEvidence.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (audit.varianceReason.isNotBlank()) {
+                        Surface(
+                            color = SurfaceLow,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, HairlineOutline)
+                        ) {
+                            Text(
+                                text = audit.varianceReason,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    if (audit.voiceNoteOrEvidence.isNotBlank()) {
+                        Icon(
+                            imageVector = Icons.Filled.Mic,
+                            contentDescription = "Evidence note attached",
+                            tint = CobaltPrimary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = audit.voiceNoteOrEvidence,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Person,
+                    imageVector = Icons.Filled.VerifiedUser,
                     contentDescription = null,
-                    tint = InkSecondary,
-                    modifier = Modifier.size(14.dp)
+                    tint = if (chainStatus == AuditChainStatus.VERIFIED) EmeraldVerified else InkSecondary,
+                    modifier = Modifier.size(13.dp)
                 )
                 Text(
                     text = "${audit.staffName} · ${NairaFormatter.formatRelativeTime(audit.timestampMs)} · ",

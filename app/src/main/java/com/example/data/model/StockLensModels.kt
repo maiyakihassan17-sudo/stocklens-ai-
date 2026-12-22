@@ -267,3 +267,188 @@ data class ComingSoonFeature(
     val notifiedByUser: Boolean,
     val voteCount: Int
 )
+
+enum class VerticalPack(
+    val id: String,
+    val displayName: String,
+    val shortName: String,
+    val templateCompat: IndustryTemplate,
+    val defaultBulkUnit: String,
+    val defaultRetailUnit: String,
+    val defaultUnitsPerBulk: Int,
+    val conversionPresets: List<Triple<String, String, Int>>,
+    val sampleLabels: List<Pair<String, String>>
+) {
+    CEMENT_BUILDING(
+        id = "cement_building",
+        displayName = "Cement & Building Materials",
+        shortName = "Cement & Build",
+        templateCompat = IndustryTemplate.BUILDING_MATERIALS,
+        defaultBulkUnit = "Pallet",
+        defaultRetailUnit = "Bag",
+        defaultUnitsPerBulk = 40,
+        conversionPresets = listOf(
+            Triple("Pallet", "Bag", 40),
+            Triple("Tonne", "Bag", 20),
+            Triple("Carton", "Tile", 10)
+        ),
+        sampleLabels = listOf(
+            "Cement Stack" to "drawable:img_sample_cement_stack",
+            "Waybill Sheet" to "drawable:img_sample_waybill"
+        )
+    ),
+    REINFORCEMENT_STEEL(
+        id = "reinforcement_steel",
+        displayName = "Reinforcement & Steel",
+        shortName = "Steel & Iron",
+        templateCompat = IndustryTemplate.BUILDING_MATERIALS,
+        defaultBulkUnit = "Tonne",
+        defaultRetailUnit = "Rod",
+        defaultUnitsPerBulk = 120,
+        conversionPresets = listOf(
+            Triple("Tonne", "Rod", 120),
+            Triple("Bundle", "Rod", 10),
+            Triple("Pack", "Wire Coil", 5)
+        ),
+        sampleLabels = listOf(
+            "Steel Stack" to "drawable:img_sample_cement_stack",
+            "Waybill Sheet" to "drawable:img_sample_waybill"
+        )
+    ),
+    CRATES_BEVERAGES(
+        id = "crates_beverages",
+        displayName = "Crates & Beverages",
+        shortName = "Beverages",
+        templateCompat = IndustryTemplate.BEVERAGE,
+        defaultBulkUnit = "Crate",
+        defaultRetailUnit = "Bottle",
+        defaultUnitsPerBulk = 24,
+        conversionPresets = listOf(
+            Triple("Crate", "Bottle", 24),
+            Triple("Tray", "Can", 24),
+            Triple("Pack", "Bottle", 12)
+        ),
+        sampleLabels = listOf(
+            "Crates Stack" to "drawable:img_sample_beverage_crates",
+            "Waybill Sheet" to "drawable:img_sample_waybill"
+        )
+    ),
+    GENERAL_TRADE_FMCG(
+        id = "general_trade_fmcg",
+        displayName = "General Trade & FMCG",
+        shortName = "FMCG",
+        templateCompat = IndustryTemplate.FMCG,
+        defaultBulkUnit = "Carton",
+        defaultRetailUnit = "Pack",
+        defaultUnitsPerBulk = 40,
+        conversionPresets = listOf(
+            Triple("Carton", "Pack", 40),
+            Triple("Roll", "Tin", 12),
+            Triple("Bale", "Sachet", 20)
+        ),
+        sampleLabels = listOf(
+            "Crates / Cartons" to "drawable:img_sample_beverage_crates",
+            "Cement / Bulk" to "drawable:img_sample_cement_stack"
+        )
+    ),
+    PHARMACY_CHEMIST(
+        id = "pharmacy_chemist",
+        displayName = "Pharmacy & Chemist",
+        shortName = "Pharmacy",
+        templateCompat = IndustryTemplate.PHARMACY,
+        defaultBulkUnit = "Carton",
+        defaultRetailUnit = "Pack",
+        defaultUnitsPerBulk = 24,
+        conversionPresets = listOf(
+            Triple("Carton", "Pack", 24),
+            Triple("Box", "Card", 10),
+            Triple("Crate", "Bottle", 12)
+        ),
+        sampleLabels = listOf(
+            "Waybill Label" to "drawable:img_sample_waybill",
+            "Carton Stack" to "drawable:img_sample_beverage_crates"
+        )
+    );
+
+    companion object {
+        fun fromId(id: String?): VerticalPack =
+            entries.firstOrNull { it.id == id } ?: CEMENT_BUILDING
+
+        fun fromTemplate(template: IndustryTemplate): VerticalPack = when (template) {
+            IndustryTemplate.BUILDING_MATERIALS -> CEMENT_BUILDING
+            IndustryTemplate.BEVERAGE -> CRATES_BEVERAGES
+            IndustryTemplate.FMCG -> GENERAL_TRADE_FMCG
+            IndustryTemplate.PHARMACY -> PHARMACY_CHEMIST
+        }
+    }
+}
+
+enum class AuditChainStatus(val label: String) {
+    VERIFIED("Verified"),
+    VARIANCE_FLAGGED("Variance-Flagged"),
+    QUEUED("Queued");
+
+    companion object {
+        fun compute(varianceUnits: Int, synced: Boolean): AuditChainStatus = when {
+            !synced -> QUEUED
+            varianceUnits != 0 -> VARIANCE_FLAGGED
+            else -> VERIFIED
+        }
+
+        fun fromLabel(label: String?): AuditChainStatus =
+            entries.firstOrNull { it.label.equals(label, ignoreCase = true) } ?: VERIFIED
+    }
+}
+
+enum class LedgerStatusFilter(val label: String) {
+    ALL("All"),
+    VARIANCE("Variance"),
+    CREDIT_DUE("Credit Due"),
+    PENDING_SYNC("Pending Sync")
+}
+
+data class PlanEntitlements(
+    val maxBusinesses: Int,
+    val maxBranchesPerBusiness: Int,
+    val totalBranchesCap: Int,
+    val summaryLabel: String
+) {
+    companion object {
+        fun forPlan(planId: SubscriptionPlanId): PlanEntitlements = when (planId) {
+            SubscriptionPlanId.TRIAL -> PlanEntitlements(
+                maxBusinesses = 5,
+                maxBranchesPerBusiness = 5,
+                totalBranchesCap = 10,
+                summaryLabel = "Pilot Trial · Up to 5 businesses"
+            )
+            SubscriptionPlanId.STARTER -> PlanEntitlements(
+                maxBusinesses = 1,
+                maxBranchesPerBusiness = 1,
+                totalBranchesCap = 1,
+                summaryLabel = "1 Business · 1 Branch"
+            )
+            SubscriptionPlanId.GROWTH -> PlanEntitlements(
+                maxBusinesses = 2,
+                maxBranchesPerBusiness = 3,
+                totalBranchesCap = 6,
+                summaryLabel = "2 Businesses · Up to 3 Branches each"
+            )
+            SubscriptionPlanId.MULTI_BRANCH -> PlanEntitlements(
+                maxBusinesses = 999,
+                maxBranchesPerBusiness = 999,
+                totalBranchesCap = 999,
+                summaryLabel = "Unlimited Workspaces & Branches"
+            )
+        }
+    }
+}
+
+data class OcrEvidenceEntry(
+    val id: String,
+    val businessId: String,
+    val branchId: String,
+    val kind: String, // "WAYBILL_OCR" or "VOICE_NOTE"
+    val summary: String,
+    val timestampMs: Long
+)
+

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,6 +78,7 @@ import com.example.data.local.CreditCustomerEntity
 import com.example.data.local.SkuEntity
 import com.example.data.local.StockLedgerEntity
 import com.example.data.model.LedgerEventType
+import com.example.data.model.LedgerStatusFilter
 import com.example.data.model.ManagerPermissions
 import com.example.data.model.PaymentMethod
 import com.example.data.model.UserRole
@@ -145,6 +147,7 @@ fun CounterSalesScreen(
     // 0 = Inventory, 1 = Sales & Intake, 2 = Credit Book
     var activeSegment by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf(LedgerStatusFilter.ALL) }
     var showCheckoutSheet by remember { mutableStateOf(false) }
 
     var selectedSku by remember(skus) { mutableStateOf(skus.firstOrNull()) }
@@ -461,21 +464,36 @@ fun CounterSalesScreen(
     }
 
     val normalizedQuery = searchQuery.trim().lowercase()
-    val filteredSkus = remember(skus, normalizedQuery) {
-        if (normalizedQuery.isEmpty()) skus
-        else skus.filter {
-            it.name.lowercase().contains(normalizedQuery) ||
-                it.category.lowercase().contains(normalizedQuery) ||
-                it.retailUnitName.lowercase().contains(normalizedQuery) ||
-                it.bulkUnitName.lowercase().contains(normalizedQuery)
+    val filteredSkus = remember(skus, normalizedQuery, statusFilter, ledgerEntries) {
+        val unsyncedSkuIds = if (statusFilter == LedgerStatusFilter.PENDING_SYNC) {
+            ledgerEntries.filter { !it.synced }.map { it.skuId }.toSet()
+        } else emptySet()
+        skus.filter { sku ->
+            val matchesSearch = normalizedQuery.isEmpty() ||
+                sku.name.lowercase().contains(normalizedQuery) ||
+                sku.category.lowercase().contains(normalizedQuery) ||
+                sku.retailUnitName.lowercase().contains(normalizedQuery) ||
+                sku.bulkUnitName.lowercase().contains(normalizedQuery)
+            val matchesStatus = when (statusFilter) {
+                LedgerStatusFilter.ALL -> true
+                LedgerStatusFilter.VARIANCE -> sku.lastVerifiedCount != sku.currentBookStock
+                LedgerStatusFilter.CREDIT_DUE -> true
+                LedgerStatusFilter.PENDING_SYNC -> sku.id in unsyncedSkuIds
+            }
+            matchesSearch && matchesStatus
         }
     }
-    val filteredCustomers = remember(customers, normalizedQuery) {
-        if (normalizedQuery.isEmpty()) customers
-        else customers.filter {
-            it.customerName.lowercase().contains(normalizedQuery) ||
-                it.businessOrSiteName.lowercase().contains(normalizedQuery) ||
-                it.phoneNumber.lowercase().contains(normalizedQuery)
+    val filteredCustomers = remember(customers, normalizedQuery, statusFilter) {
+        customers.filter { cust ->
+            val matchesSearch = normalizedQuery.isEmpty() ||
+                cust.customerName.lowercase().contains(normalizedQuery) ||
+                cust.businessOrSiteName.lowercase().contains(normalizedQuery) ||
+                cust.phoneNumber.lowercase().contains(normalizedQuery)
+            val matchesStatus = when (statusFilter) {
+                LedgerStatusFilter.CREDIT_DUE -> cust.outstandingBalanceNaira > 0.0
+                else -> true
+            }
+            matchesSearch && matchesStatus
         }
     }
     val totalOutstandingCredit = remember(customers) {
@@ -549,6 +567,57 @@ fun CounterSalesScreen(
                     .heightIn(min = 48.dp)
                     .testTag("ledger_search_input")
             )
+        }
+
+        // Fast Status Filter Chips (All | Variance | Credit Due | Pending Sync)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LedgerStatusFilter.entries
+                    .filter { it != LedgerStatusFilter.CREDIT_DUE || canViewCredit }
+                    .forEach { filter ->
+                        val selected = statusFilter == filter
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                statusFilter = filter
+                                when (filter) {
+                                    LedgerStatusFilter.CREDIT_DUE -> if (canViewCredit) activeSegment = 2
+                                    LedgerStatusFilter.PENDING_SYNC -> if (activeSegment == 2) activeSegment = 1
+                                    else -> Unit
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = filter.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CobaltContainer,
+                                selectedLabelColor = OnCobaltContainer,
+                                containerColor = PureWhite,
+                                labelColor = InkPrimary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = HairlineOutline,
+                                selectedBorderColor = CobaltPrimary
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("ledger_filter_${filter.name.lowercase()}")
+                        )
+                    }
+            }
         }
 
         // Single-Row Quick Actions Grid (+ Sale, + Intake, + Damage)
@@ -805,15 +874,25 @@ fun CounterSalesScreen(
             1 -> {
                 // Panel 2: Sales & Intake Chronological Feed
                 item {
-                    val sortedEntries = remember(ledgerEntries, normalizedQuery) {
+                    val sortedEntries = remember(ledgerEntries, normalizedQuery, statusFilter) {
                         ledgerEntries
                             .sortedByDescending { it.timestampMs }
                             .filter { entry ->
-                                normalizedQuery.isEmpty() ||
+                                val matchesQuery = normalizedQuery.isEmpty() ||
                                     entry.skuName.lowercase().contains(normalizedQuery) ||
                                     entry.note.lowercase().contains(normalizedQuery) ||
                                     entry.staffName.lowercase().contains(normalizedQuery) ||
                                     entry.eventType.lowercase().contains(normalizedQuery)
+                                val matchesStatus = when (statusFilter) {
+                                    LedgerStatusFilter.ALL -> true
+                                    LedgerStatusFilter.VARIANCE ->
+                                        entry.eventType == LedgerEventType.AUDIT.name &&
+                                            !entry.note.contains("(Var: +0)")
+                                    LedgerStatusFilter.CREDIT_DUE ->
+                                        entry.note.startsWith("On-Credit", ignoreCase = true)
+                                    LedgerStatusFilter.PENDING_SYNC -> !entry.synced
+                                }
+                                matchesQuery && matchesStatus
                             }
                     }
                     Surface(
@@ -1175,8 +1254,9 @@ private fun CheckoutSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
@@ -1481,9 +1561,8 @@ private fun CheckoutSheetContent(
                     color = CrimsonAlert
                 )
             } else if (creditExceeded) {
-                val cust = selectedCustomer!!
                 Text(
-                    text = "Credit limit exceeded for ${cust.customerName} (Limit: ${NairaFormatter.format(cust.creditLimitNaira)}).",
+                    text = "Credit limit exceeded for ${selectedCustomer.customerName} (Limit: ${NairaFormatter.format(selectedCustomer.creditLimitNaira)}).",
                     style = MaterialTheme.typography.bodySmall,
                     color = CrimsonAlert
                 )
